@@ -177,7 +177,7 @@ function Home({navigate,day,setDay}:{navigate:(r:Route)=>void;day:number;setDay:
   return <div className="space-y-7">
     <section className="overflow-hidden rounded-3xl bg-brand text-white shadow-soft">
       <div className="grid gap-6 p-7 md:grid-cols-[1fr_auto] md:p-10">
-        <div><p className="mb-2 font-semibold text-emerald-100">Dit daglige studieområde</p><h1 className="text-3xl font-bold md:text-5xl">Lær dansk, ét tydeligt skridt ad gangen.</h1><p className="mt-4 max-w-xl text-lg text-emerald-50">Øv læsning, teknik, stavning og skriftlig fremstilling. Du behøver ikke låse fremtidige dage.</p></div>
+        <div><p className="mb-2 font-semibold text-emerald-100">Dit daglige studieområde</p><h1 className="text-3xl font-bold md:text-5xl">Lær dansk, et tydeligt skridt ad gangen.</h1><p className="mt-4 max-w-xl text-lg text-emerald-50">Øv læsning, teknik, stavning og skriftlig fremstilling. Du behøver ikke låse fremtidige dage.</p></div>
         <button onClick={()=>navigate('practice')} className="self-end rounded-2xl bg-coral px-6 py-4 font-bold text-ink">Start dagens øvelse</button>
       </div>
     </section>

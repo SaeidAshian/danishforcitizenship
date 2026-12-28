@@ -1,7 +1,7 @@
 import { initializeApp } from 'firebase/app'
-import { getAuth, GoogleAuthProvider, signInWithPopup } from 'firebase/auth'
+import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged, type User } from 'firebase/auth'
 import { doc, getDoc, serverTimestamp, setDoc, Timestamp } from 'firebase/firestore'
-import { getFirestore } from 'firebase/firestore'
+import { enableIndexedDbPersistence, getFirestore } from 'firebase/firestore'
 
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
@@ -15,18 +15,32 @@ const firebaseConfig = {
 export const firebaseConfigured = Object.values(firebaseConfig).every(Boolean)
 
 let app: ReturnType<typeof initializeApp> | undefined
-let auth: ReturnType<typeof getAuth> | undefined
+export let auth: ReturnType<typeof getAuth> | undefined
 let db: ReturnType<typeof getFirestore> | undefined
 
 if (firebaseConfigured) {
   app = initializeApp(firebaseConfig)
   auth = getAuth(app)
   db = getFirestore(app)
+  enableIndexedDbPersistence(db).catch(() => undefined)
 }
 
 export async function signIn() {
   if (!auth) throw new Error('Firebase is not configured.')
   await signInWithPopup(auth, new GoogleAuthProvider())
+}
+
+export async function signOutUser() {
+  if (!auth) throw new Error('Firebase is not configured.')
+  await signOut(auth)
+}
+
+export function observeUser(callback: (user: User | null) => void) {
+  if (!auth) {
+    callback(null)
+    return () => undefined
+  }
+  return onAuthStateChanged(auth, callback)
 }
 
 export async function syncProgress(localProgress: Record<string, unknown>) {

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { practiceDays } from './content'
 import type { ChoiceQuestion, PracticeDay, ReadingQuestion } from './types'
+import { firebaseConfigured, observeUser, signIn, signOutUser, syncProgress } from './firebase'
 
 const routes = ['home','practice','reading','technique','spelling','writing','vocabulary','progress','settings'] as const
 type Route = typeof routes[number]
@@ -26,11 +27,34 @@ function normalize(text: string) {
   return text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim()
 }
 
-function Quiz({ questions, onScore, title }: { questions: ChoiceQuestion[] | ReadingQuestion[]; onScore?: (score:number,total:number)=>void; title:string }) {
+type ReviewCard = { id:string; due:number; interval:number }
+
+function scheduleReview(id:string, correct:boolean) {
+  const raw = localStorage.getItem('dansk-review')
+  let cards: ReviewCard[] = []
+  try { cards = JSON.parse(raw || '[]') } catch { cards=[] }
+  const old = cards.find(c=>c.id===id)
+  const intervals=[1,3,7,14]
+  const interval = correct
+    ? (old ? intervals[Math.min(intervals.indexOf(old.interval)+1, intervals.length-1)] : 1)
+    : 1
+  const next = {id,due:Date.now()+interval*86400000,interval}
+  localStorage.setItem('dansk-review', JSON.stringify([...cards.filter(c=>c.id!==id),next]))
+}
+
+function Quiz({ questions, onScore, title, scheduleKey }: { questions: ChoiceQuestion[] | ReadingQuestion[]; onScore?: (score:number,total:number)=>void; title:string; scheduleKey:string }) {
   const [answers,setAnswers] = useState<Record<number,number|string>>({})
   const [submitted,setSubmitted] = useState<Record<number,boolean>>({})
   const submit = (i:number) => {
     setSubmitted(s => ({...s,[i]:true}))
+    const q=questions[i]
+    const a=answers[i]
+    let correct=false
+    if ((q as ReadingQuestion).kind==='short') {
+      const accepted=(q as ReadingQuestion).accepted || []
+      correct=typeof a==='string' && accepted.some(x=>normalize(x)===normalize(a))
+    } else correct=a===q.answer
+    scheduleReview(`${scheduleKey}-${i}`,correct)
   }
   const isCorrect = (q: ChoiceQuestion | ReadingQuestion,i:number) => {
     const a = answers[i]
@@ -54,7 +78,7 @@ function Quiz({ questions, onScore, title }: { questions: ChoiceQuestion[] | Rea
           <input id={`short-${i}`} className="min-w-0 flex-1 rounded-xl border border-slate-300 px-4 py-3" value={typeof answers[i] === 'string' ? answers[i] as string : ''} onChange={e=>setAnswers(a=>({...a,[i]:e.target.value}))} />
           <button className="rounded-xl bg-brand px-4 py-3 font-semibold text-white" onClick={()=>submit(i)} disabled={!answers[i]}>Tjek</button>
         </div> : <div className="grid gap-2">
-          {q.options.map((option,j) => <button key={option} onClick={()=>{setAnswers(a=>({...a,[i]:j})); submit(i)}} className={`rounded-xl border px-4 py-3 text-left ${submitted[i] && j === q.answer ? 'border-green-600 bg-green-50' : submitted[i] && answers[i] === j ? 'border-red-500 bg-red-50' : 'border-slate-300 hover:border-brand'}`}>{option}</button>)}
+          {q.options.map((option,j) => <button key={option} onClick={()=>{setAnswers(a=>({...a,[i]:j})); setSubmitted(s=>({...s,[i]:true})); scheduleReview(`${scheduleKey}-${i}`,j===q.answer)}} className={`rounded-xl border px-4 py-3 text-left ${submitted[i] && j === q.answer ? 'border-green-600 bg-green-50' : submitted[i] && answers[i] === j ? 'border-red-500 bg-red-50' : 'border-slate-300 hover:border-brand'}`}>{option}</button>)}
         </div>}
         {submitted[i] && <div className={`mt-4 rounded-xl p-4 ${isCorrect(q,i) ? 'bg-green-50 text-green-900' : 'bg-amber-50 text-amber-950'}`} role="status">
           <strong>{isCorrect(q,i) ? 'Rigtigt.' : 'Ikke helt.'}</strong> {q.explanation}
@@ -117,7 +141,7 @@ function App() {
   },[dark])
   const navigate=(r:Route)=>{location.hash=r; setRoute(r); window.scrollTo({top:0})}
   const score = (category:string, value:number,total:number) => {
-    const p=readProgress(); p[category]={score:value,total,updatedAt:Date.now()}; saveProgress(p)
+    const p=readProgress(); p[category]={score:value,total,updatedAt:Date.now()}; p.updatedAt=Date.now(); saveProgress(p)
   }
   const navRoutes: Route[] = ['home','practice','reading','technique','spelling','writing','vocabulary','progress','settings']
 
@@ -125,8 +149,8 @@ function App() {
     if(route==='home') return <Home navigate={navigate} day={day} setDay={setDay}/>
     if(route==='practice') return <Practice day={current} navigate={navigate}/>
     if(route==='reading') return <Reading day={current}/>
-    if(route==='technique') return <Quiz title={`Læseteknik – dag ${day}`} questions={current.technique} onScore={(v,t)=>score('technique',v,t)} />
-    if(route==='spelling') return <Quiz title={`Stavning – dag ${day}`} questions={current.spelling} onScore={(v,t)=>score('spelling',v,t)} />
+    if(route==='technique') return <Quiz title={`Læseteknik – dag ${day}`} scheduleKey={`day-${day}-technique`} questions={current.technique} onScore={(v,t)=>score('technique',v,t)} />
+    if(route==='spelling') return <Quiz title={`Stavning – dag ${day}`} scheduleKey={`day-${day}-spelling`} questions={current.spelling} onScore={(v,t)=>score('spelling',v,t)} />
     if(route==='writing') return <Writing day={current}/>
     if(route==='vocabulary') return <Vocabulary day={current}/>
     if(route==='progress') return <Progress/>
@@ -175,7 +199,7 @@ function Practice({day,navigate}:{day:PracticeDay;navigate:(r:Route)=>void}) {
 function Reading({day}:{day:PracticeDay}) {
   return <div className="space-y-8">
     <section><h1 className="text-3xl font-bold">Læsforståelse – dag {day.day}</h1><p className="mt-2 text-slate-600">Teksttype: {day.textType}</p><article className="mt-5 rounded-2xl border border-slate-200 bg-white p-6 text-lg leading-8 dark:bg-slate-900">{day.passage}</article></section>
-    <Quiz title="Fem spørgsmål" questions={day.readingQuestions} />
+    <Quiz title="Fem spørgsmål" scheduleKey={`day-${day.day}-reading`} questions={day.readingQuestions} />
   </div>
 }
 
@@ -186,11 +210,50 @@ function Vocabulary({day}:{day:PracticeDay}) {
 function Progress() {
   const p=readProgress()
   const entries=Object.entries(p).filter(([,v])=>typeof v==='object')
-  return <section><h1 className="text-3xl font-bold">Mine fremskridt</h1><p className="mt-2 text-slate-600">Dine resultater gemmes på denne enhed i guest mode.</p><div className="mt-6 grid gap-4 md:grid-cols-2">{entries.length ? entries.map(([key,value])=>{const v=value as {score:number,total:number};return <article key={key} className="rounded-2xl border border-slate-200 bg-white p-5 dark:bg-slate-900"><strong className="capitalize">{key}</strong><p className="mt-2 text-2xl font-bold">{v.score}/{v.total}</p></article>}):<p>Du har endnu ingen gemte resultater.</p>}</div></section>
+  let reviews:ReviewCard[]=[]
+  try { reviews=JSON.parse(localStorage.getItem('dansk-review') || '[]') } catch { reviews=[] }
+  const due=reviews.filter(c=>c.due<=Date.now())
+  return <section><h1 className="text-3xl font-bold">Mine fremskridt</h1><p className="mt-2 text-slate-600">Dine resultater gemmes på denne enhed i guest mode.</p>
+    <div className="mt-5 rounded-2xl bg-sky p-5 text-ink"><strong>{due.length} cards due for review</strong>
+      {due.length>0 && <ul className="mt-2 list-disc pl-5">{due.map(c=><li key={c.id}>{c.id}</li>)}</ul>}
+      <p className="mt-2 text-sm">Incorrect answers return after 1 day. Correct answers follow 1, 3, 7, and 14 day intervals.</p>
+    </div>
+    <div className="mt-6 grid gap-4 md:grid-cols-2">{entries.length ? entries.map(([key,value])=>{const v=value as {score:number,total:number};return <article key={key} className="rounded-2xl border border-slate-200 bg-white p-5 dark:bg-slate-900"><strong className="capitalize">{key}</strong><p className="mt-2 text-2xl font-bold">{v.score}/{v.total}</p></article>}):<p>Du har endnu ingen gemte resultater.</p>}</div>
+  </section>
 }
 
 function Settings({dark,setDark}:{dark:boolean;setDark:(v:boolean)=>void}) {
-  return <section className="space-y-5"><h1 className="text-3xl font-bold">Indstillinger</h1><div className="rounded-2xl border border-slate-200 bg-white p-5 dark:bg-slate-900"><h2 className="font-bold">Udseende</h2><label className="mt-3 flex items-center gap-3"><input type="checkbox" checked={dark} onChange={e=>setDark(e.target.checked)} /> Mørk tilstand</label></div><div className="rounded-2xl border border-slate-200 bg-white p-5 dark:bg-slate-900"><h2 className="font-bold">Konto og synkronisering</h2><p className="mt-2 text-slate-600">Guest mode virker uden Firebase. Hvis Firebase-miljøvariablerne ikke er sat, gemmes fremskridt kun lokalt på denne enhed.</p></div></section>
+  const [user,setUser]=useState<import('firebase/auth').User|null>(null)
+  const [message,setMessage]=useState('')
+  useEffect(()=>observeUser(setUser),[])
+  const accountAction=async()=>{
+    try {
+      if(user) { await signOutUser(); setMessage('Signed out.') }
+      else { await signIn(); setMessage('Signed in.') }
+    } catch (error) { setMessage(error instanceof Error ? error.message : 'Account action failed.') }
+  }
+  const synchronize=async()=>{
+    try { await syncProgress(readProgress()); setMessage('Synchronization checked.') }
+    catch (error) { setMessage(error instanceof Error ? error.message : 'Synchronization failed.') }
+  }
+  return <section className="space-y-5">
+    <h1 className="text-3xl font-bold">Indstillinger</h1>
+    <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:bg-slate-900">
+      <h2 className="font-bold">Udseende</h2>
+      <label className="mt-3 flex items-center gap-3"><input type="checkbox" checked={dark} onChange={e=>setDark(e.target.checked)} /> Mørk tilstand</label>
+    </div>
+    <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:bg-slate-900">
+      <h2 className="font-bold">Konto og synkronisering</h2>
+      <p className="mt-2 text-slate-600">Guest mode works without Firebase. Progress stays on this device until an account is configured and synced.</p>
+      {!firebaseConfigured && <p className="mt-3 rounded-xl bg-amber-50 p-3 text-amber-950">Firebase is not configured. Add the VITE_FIREBASE_* values to enable account features.</p>}
+      {firebaseConfigured && <div className="mt-4 flex flex-wrap gap-3">
+        <button onClick={accountAction} className="rounded-xl bg-brand px-4 py-3 font-semibold text-white">{user?'Sign out':'Sign in'}</button>
+        {user && <button onClick={synchronize} className="rounded-xl border border-brand px-4 py-3 font-semibold text-brand">Synchronize progress</button>}
+      </div>}
+      {user && <p className="mt-3 text-sm">Signed in as {user.email || user.uid}</p>}
+      <p className="mt-3 text-sm" aria-live="polite">{message}</p>
+    </div>
+  </section>
 }
 
 export default App

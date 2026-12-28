@@ -1,0 +1,9 @@
+{
+  "name": "Dansk på vej",
+  "short_name": "Dansk",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F7F8F5",
+  "theme_color": "#1E6657",
+  "icons": []
+}

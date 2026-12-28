@@ -1,0 +1,196 @@
+import { useEffect, useMemo, useState } from 'react'
+import { practiceDays } from './content'
+import type { ChoiceQuestion, PracticeDay, ReadingQuestion } from './types'
+
+const routes = ['home','practice','reading','technique','spelling','writing','vocabulary','progress','settings'] as const
+type Route = typeof routes[number]
+
+const routeNames: Record<Route,string> = {
+  home:'Start', practice:'Dagens øvelse', reading:'Læsning', technique:'Læseteknik',
+  spelling:'Stavning', writing:'Skrivning', vocabulary:'Ordforråd', progress:'Mine fremskridt', settings:'Indstillinger'
+}
+
+function readProgress() {
+  try { return JSON.parse(localStorage.getItem('dansk-progress') || '{}') } catch { return {} }
+}
+
+function saveProgress(next: Record<string, unknown>) {
+  localStorage.setItem('dansk-progress', JSON.stringify(next))
+}
+
+function wordCount(text: string) {
+  return text.trim() ? text.trim().split(/\s+/).length : 0
+}
+
+function normalize(text: string) {
+  return text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim()
+}
+
+function Quiz({ questions, onScore, title }: { questions: ChoiceQuestion[] | ReadingQuestion[]; onScore?: (score:number,total:number)=>void; title:string }) {
+  const [answers,setAnswers] = useState<Record<number,number|string>>({})
+  const [submitted,setSubmitted] = useState<Record<number,boolean>>({})
+  const submit = (i:number) => {
+    setSubmitted(s => ({...s,[i]:true}))
+  }
+  const isCorrect = (q: ChoiceQuestion | ReadingQuestion,i:number) => {
+    const a = answers[i]
+    if ((q as ReadingQuestion).kind === 'short') {
+      const accepted = (q as ReadingQuestion).accepted || []
+      return typeof a === 'string' && accepted.some(x => normalize(x) === normalize(a))
+    }
+    return a === q.answer
+  }
+  useEffect(() => {
+    if (Object.keys(submitted).length === questions.length) onScore?.(questions.filter((q,i) => isCorrect(q,i)).length, questions.length)
+  }, [submitted])
+  return <section className="space-y-5">
+    <h2 className="text-2xl font-bold">{title}</h2>
+    {questions.map((q,i) => {
+      const rq = q as ReadingQuestion
+      return <article key={i} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-soft">
+        <p className="mb-4 font-semibold">{i+1}. {q.prompt}</p>
+        {rq.kind === 'short' ? <div className="flex gap-3">
+          <label className="sr-only" htmlFor={`short-${i}`}>Dit svar</label>
+          <input id={`short-${i}`} className="min-w-0 flex-1 rounded-xl border border-slate-300 px-4 py-3" value={typeof answers[i] === 'string' ? answers[i] as string : ''} onChange={e=>setAnswers(a=>({...a,[i]:e.target.value}))} />
+          <button className="rounded-xl bg-brand px-4 py-3 font-semibold text-white" onClick={()=>submit(i)} disabled={!answers[i]}>Tjek</button>
+        </div> : <div className="grid gap-2">
+          {q.options.map((option,j) => <button key={option} onClick={()=>{setAnswers(a=>({...a,[i]:j})); submit(i)}} className={`rounded-xl border px-4 py-3 text-left ${submitted[i] && j === q.answer ? 'border-green-600 bg-green-50' : submitted[i] && answers[i] === j ? 'border-red-500 bg-red-50' : 'border-slate-300 hover:border-brand'}`}>{option}</button>)}
+        </div>}
+        {submitted[i] && <div className={`mt-4 rounded-xl p-4 ${isCorrect(q,i) ? 'bg-green-50 text-green-900' : 'bg-amber-50 text-amber-950'}`} role="status">
+          <strong>{isCorrect(q,i) ? 'Rigtigt.' : 'Ikke helt.'}</strong> {q.explanation}
+        </div>}
+      </article>
+    })}
+  </section>
+}
+
+function Writing({ day }: {day:PracticeDay}) {
+  const key = `writing-draft-${day.day}`
+  const [text,setText] = useState(localStorage.getItem(key) || '')
+  const [copyStatus,setCopyStatus] = useState('')
+  const count = wordCount(text)
+  useEffect(()=>localStorage.setItem(key,text),[text,key])
+  const copyPrompt = async () => {
+    const prompt = `You are helping a Danish citizenship exam student. Give feedback in simple English.\n\nWriting task:\n${day.writingPrompt}\n\nStudent text:\n${text || '[No draft written yet]'}\n\nPlease:\n1. Correct Danish spelling.\n2. Correct Danish grammar.\n3. Correct word order.\n4. Count the words.\n5. Explain important mistakes in simple English.\n6. Suggest three improvements.\n7. State whether the text is close to the 120-150 word target.\n\nDo not claim that an automated check can fully judge essay quality.`
+    await navigator.clipboard.writeText(prompt)
+    setCopyStatus('Prompt copied.')
+  }
+  return <section className="space-y-5">
+    <h2 className="text-2xl font-bold">Skriftlig fremstilling – dag {day.day}</h2>
+    <div className="rounded-2xl bg-sky p-5"><strong>Opgave:</strong><p className="mt-2">{day.writingPrompt}</p></div>
+    <div>
+      <label htmlFor="writing" className="mb-2 block font-semibold">Dit svar</label>
+      <textarea id="writing" value={text} onChange={e=>setText(e.target.value)} rows={12} className="w-full rounded-2xl border border-slate-300 p-4" />
+      <p className={`mt-2 font-semibold ${count >=120 && count<=150 ? 'text-green-700' : 'text-amber-800'}`}>{count} ord · mål 120-150 ord</p>
+    </div>
+    <div className="flex flex-wrap gap-3">
+      <button onClick={copyPrompt} className="rounded-xl bg-brand px-5 py-3 font-semibold text-white">Copy AI correction prompt</button>
+      <span aria-live="polite" className="self-center text-sm">{copyStatus}</span>
+    </div>
+    <details className="rounded-2xl border border-slate-200 bg-white p-5">
+      <h3 className="font-bold"><summary>Modelanswer</summary></h3>
+      <p className="mt-3 whitespace-pre-wrap">{day.modelAnswer}</p>
+    </details>
+    <div className="rounded-2xl border border-slate-200 bg-white p-5">
+      <h3 className="font-bold">Writing checklist</h3>
+      <ul className="mt-3 list-disc space-y-1 pl-5">{day.criteria.map(x=><li key={x}>{x}</li>)}</ul>
+      <p className="mt-4 text-sm text-slate-600">A JavaScript program cannot reliably judge all aspects of an open-ended Danish essay.</p>
+    </div>
+  </section>
+}
+
+function App() {
+  const [route,setRoute] = useState<Route>(() => {
+    const hash = location.hash.slice(1) as Route
+    return routes.includes(hash) ? hash : 'home'
+  })
+  const [day,setDay] = useState(1)
+  const [dark,setDark] = useState(localStorage.getItem('dansk-dark') === 'true')
+  const current = practiceDays[day-1]
+  useEffect(()=> {
+    const handler=()=>{const h=location.hash.slice(1) as Route; if(routes.includes(h)) setRoute(h)}
+    addEventListener('hashchange',handler); return ()=>removeEventListener('hashchange',handler)
+  },[])
+  useEffect(()=> {
+    document.documentElement.classList.toggle('dark',dark)
+    localStorage.setItem('dansk-dark',String(dark))
+  },[dark])
+  const navigate=(r:Route)=>{location.hash=r; setRoute(r); window.scrollTo({top:0})}
+  const score = (category:string, value:number,total:number) => {
+    const p=readProgress(); p[category]={score:value,total,updatedAt:Date.now()}; saveProgress(p)
+  }
+  const navRoutes: Route[] = ['home','practice','reading','technique','spelling','writing','vocabulary','progress','settings']
+
+  const content = useMemo(()=>{
+    if(route==='home') return <Home navigate={navigate} day={day} setDay={setDay}/>
+    if(route==='practice') return <Practice day={current} navigate={navigate}/>
+    if(route==='reading') return <Reading day={current}/>
+    if(route==='technique') return <Quiz title={`Læseteknik – dag ${day}`} questions={current.technique} onScore={(v,t)=>score('technique',v,t)} />
+    if(route==='spelling') return <Quiz title={`Stavning – dag ${day}`} questions={current.spelling} onScore={(v,t)=>score('spelling',v,t)} />
+    if(route==='writing') return <Writing day={current}/>
+    if(route==='vocabulary') return <Vocabulary day={current}/>
+    if(route==='progress') return <Progress/>
+    return <Settings dark={dark} setDark={setDark}/>
+  },[route,current,day,dark])
+
+  return <div className="min-h-screen bg-paper dark:bg-slate-950 dark:text-slate-100">
+    <header className="sticky top-0 z-20 border-b border-slate-200 bg-paper/95 backdrop-blur dark:border-slate-800 dark:bg-slate-950/95">
+      <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3">
+        <button onClick={()=>navigate('home')} className="flex items-center gap-3 text-left"><span className="grid h-10 w-10 place-items-center rounded-xl bg-brand text-lg font-bold text-white">D</span><span><strong className="block">Dansk på vej</strong><small className="text-slate-500">Prøve i Dansk 3</small></span></button>
+        <span className="rounded-full bg-sky px-3 py-1 text-sm font-semibold text-ink">Dag {day}</span>
+      </div>
+    </header>
+    <div className="mx-auto grid max-w-7xl md:grid-cols-[220px_1fr]">
+      <nav aria-label="Hovedmenu" className="border-b border-slate-200 p-3 md:min-h-[calc(100vh-65px)] md:border-b-0 md:border-r dark:border-slate-800">
+        <div className="flex gap-2 overflow-x-auto md:flex-col">{navRoutes.map(r=><button key={r} onClick={()=>navigate(r)} className={`whitespace-nowrap rounded-xl px-3 py-2 text-left ${route===r?'bg-brand text-white':'hover:bg-slate-200 dark:hover:bg-slate-800'}`}>{routeNames[r]}</button>)}</div>
+      </nav>
+      <main className="min-w-0 p-5 md:p-9">{content}</main>
+    </div>
+  </div>
+}
+
+function Home({navigate,day,setDay}:{navigate:(r:Route)=>void;day:number;setDay:(n:number)=>void}) {
+  return <div className="space-y-7">
+    <section className="overflow-hidden rounded-3xl bg-brand text-white shadow-soft">
+      <div className="grid gap-6 p-7 md:grid-cols-[1fr_auto] md:p-10">
+        <div><p className="mb-2 font-semibold text-emerald-100">Dit daglige studieområde</p><h1 className="text-3xl font-bold md:text-5xl">Lær dansk, ét tydeligt skridt ad gangen.</h1><p className="mt-4 max-w-xl text-lg text-emerald-50">Øv læsning, teknik, stavning og skriftlig fremstilling. Du behøver ikke låse fremtidige dage.</p></div>
+        <button onClick={()=>navigate('practice')} className="self-end rounded-2xl bg-coral px-6 py-4 font-bold text-ink">Start dagens øvelse</button>
+      </div>
+    </section>
+    <section>
+      <h2 className="mb-4 text-2xl font-bold">Syv øvedage</h2>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{practiceDays.map(d=><button key={d.day} onClick={()=>{setDay(d.day);navigate('practice')}} className={`rounded-2xl border p-4 text-left ${day===d.day?'border-brand bg-emerald-50':'border-slate-200 bg-white dark:bg-slate-900'}`}><span className="text-sm font-semibold text-brand">Dag {d.day}</span><strong className="mt-1 block">{d.title}</strong><small>{d.level}</small></button>)}</div>
+    </section>
+  </div>
+}
+
+function Practice({day,navigate}:{day:PracticeDay;navigate:(r:Route)=>void}) {
+  const cards:[Route,string,string][]=[['reading','Læsforståelse','Læs tekst og svar på spørgsmål'],['technique','Læseteknik','Find hovedpunkter og sammenhænge'],['spelling','Stavning','Øv mønstre og særlige ord'],['writing','Skriveforberedelse og fremstilling','Planlæg og skriv']]
+  return <section className="space-y-6">
+    <div><p className="font-semibold text-brand">Dag {day.day} · {day.level}</p><h1 className="text-3xl font-bold">{day.title}</h1><p className="mt-2 text-slate-600 dark:text-slate-300">Teksttype: {day.textType}</p></div>
+    <div className="grid gap-4 md:grid-cols-2">{cards.map(([r,title,desc])=><button key={r} onClick={()=>navigate(r)} className="rounded-2xl border border-slate-200 bg-white p-6 text-left shadow-soft hover:border-brand dark:bg-slate-900"><strong className="text-xl">{title}</strong><p className="mt-2 text-slate-600 dark:text-slate-300">{desc}</p><span className="mt-4 inline-block font-semibold text-brand">Åbn →</span></button>)}</div>
+  </section>
+}
+
+function Reading({day}:{day:PracticeDay}) {
+  return <div className="space-y-8">
+    <section><h1 className="text-3xl font-bold">Læsforståelse – dag {day.day}</h1><p className="mt-2 text-slate-600">Teksttype: {day.textType}</p><article className="mt-5 rounded-2xl border border-slate-200 bg-white p-6 text-lg leading-8 dark:bg-slate-900">{day.passage}</article></section>
+    <Quiz title="Fem spørgsmål" questions={day.readingQuestions} />
+  </div>
+}
+
+function Vocabulary({day}:{day:PracticeDay}) {
+  return <section><h1 className="text-3xl font-bold">Ordforråd – dag {day.day}</h1><div className="mt-5 grid gap-3">{day.vocabulary.map(v=><article key={v.word} className="rounded-2xl border border-slate-200 bg-white p-5 dark:bg-slate-900"><strong>{v.word}</strong><p className="text-slate-600 dark:text-slate-300">{v.meaning}</p></article>)}</div></section>
+}
+
+function Progress() {
+  const p=readProgress()
+  const entries=Object.entries(p).filter(([,v])=>typeof v==='object')
+  return <section><h1 className="text-3xl font-bold">Mine fremskridt</h1><p className="mt-2 text-slate-600">Dine resultater gemmes på denne enhed i guest mode.</p><div className="mt-6 grid gap-4 md:grid-cols-2">{entries.length ? entries.map(([key,value])=>{const v=value as {score:number,total:number};return <article key={key} className="rounded-2xl border border-slate-200 bg-white p-5 dark:bg-slate-900"><strong className="capitalize">{key}</strong><p className="mt-2 text-2xl font-bold">{v.score}/{v.total}</p></article>}):<p>Du har endnu ingen gemte resultater.</p>}</div></section>
+}
+
+function Settings({dark,setDark}:{dark:boolean;setDark:(v:boolean)=>void}) {
+  return <section className="space-y-5"><h1 className="text-3xl font-bold">Indstillinger</h1><div className="rounded-2xl border border-slate-200 bg-white p-5 dark:bg-slate-900"><h2 className="font-bold">Udseende</h2><label className="mt-3 flex items-center gap-3"><input type="checkbox" checked={dark} onChange={e=>setDark(e.target.checked)} /> Mørk tilstand</label></div><div className="rounded-2xl border border-slate-200 bg-white p-5 dark:bg-slate-900"><h2 className="font-bold">Konto og synkronisering</h2><p className="mt-2 text-slate-600">Guest mode virker uden Firebase. Hvis Firebase-miljøvariablerne ikke er sat, gemmes fremskridt kun lokalt på denne enhed.</p></div></section>
+}
+
+export default App

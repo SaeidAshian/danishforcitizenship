@@ -164,8 +164,7 @@ const allTech = [
 ]
 
 const allSpelling = [
-  spelling([
-    ['På kommunen står der: “Du skal ___ senest 2. marts.” Hvilket ord passer?', ['aflevere', 'aflever', 'aflævere'], 0, 'In this sentence, use the infinitive “aflevere”.'],
+  spelling([    ['På kommunen står der: “Du skal ___ senest 2. marts.” Hvilket ord passer?', ['aflevere', 'aflever', 'aflævere'], 0, 'In this sentence, use the infinitive “aflevere”.'],
     ['Hvilken sammensætning bruges om stedet, hvor affald kan afleveres?', ['genbrugsplads', 'genbrugs plads', 'genbrugspladsen'], 0, 'The normal compound is “genbrugsplads”; the definite form is “genbrugspladsen”.'],
     ['Hvilken form passer i: “De ___ medarbejdere kan hjælpe”?', ['arbejdende', 'arbejdede', 'arbeidenede'], 0, '“Arbejdende” is the -ende form used here.'],
     ['Vælg den rigtige stavemåde i borgermeddelelsen.', ['Afdeling', 'Afdelning', 'Afdelingen'], 0, '“Afdeling” is written with d; “afdelingen” is the definite form.'],

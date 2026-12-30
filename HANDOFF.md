@@ -110,21 +110,55 @@ This command passed.
    - Review all Danish exercise text, passages, explanations, model answers,
      vocabulary, interface text, and generated reference data.
    - Correct any Danish that is unnatural or grammatically wrong.
+   - AI-generated spelling explanations and model answers can be convincing
+     but incorrect. Review every answer index, rule explanation, accepted
+     short-answer variation, and model answer against a qualified Danish
+     reviewer.
+   - Add a regression test/scan for unexpected Unicode accents. In particular,
+     never reintroduce `ẽ`/tilde-on-e in Danish `et` or common Danish words.
+     The exact previous typo was `et` with a tilde on the e; do not repeat it.
    - Do not claim native review has happened until a qualified reviewer actually
      reviewed the content.
 
-2. Browser/mobile audit:
+2. Generated Days 2-7:
+   - Days 2-7 were generated from the specification and reference structure.
+   - Before release, review every generated passage, reading question,
+     technique sentence-fill, spelling question, explanation, planning note,
+     model answer, checklist, and vocabulary card.
+   - Re-run content validation after any correction.
+   - Future generated days must use the same review gate.
+
+3. Official examination/citizenship rules:
+   - Read the official approved Danish-language examination list for citizenship,
+     including the official L98 list/source.
+   - The exact official L98 source URL/page does not exist yet or has not been
+     located. The user said to do this later. Do not invent a source.
+   - When the exact source is available, record its URL/title in this handoff,
+     read it, and verify the FVU/retake implications.
+   - Verify whether people with FVU trin 4 must retake a citizenship language
+     examination, and which examinations/qualifications are accepted.
+   - Do not state that FVU trin 4 is accepted or not accepted until the official
+     source has been checked.
+   - Check the official Danish education website and relevant Danish ministry/
+     agency website at least every 3 months and before every new exam-material
+     release.
+   - Monitor changes to approved exams, FVU requirements, retake/revalidation,
+     exam formats, word counts, dates, and new examination material.
+   - Update app copy, content, explanations, and this handoff when official rules
+     change.
+
+4. Browser/mobile audit:
    - No browser tool was available in the implementation harness.
    - Test 320px mobile layout, desktop layout, keyboard navigation,
      focus states, route/hash navigation, dark mode, and WCAG 2.2 AA behavior.
 
-3. Firebase deployment:
+5. Firebase deployment:
    - Configure real Firebase environment variables.
    - Enable Google provider and email/password provider.
    - Deploy Firestore rules.
    - Test authenticated progress merge/sync with real accounts.
 
-4. Cloudflare support deployment:
+6. Cloudflare support deployment:
    - Configure Worker route.
    - Configure KV namespace/rate limit binding.
    - Configure secure support webhook URL/token.
@@ -132,18 +166,23 @@ This command passed.
    - Test development fallback and real delivery.
    - Never expose personal Gmail or private destination addresses.
 
-5. PWA deployment:
+7. PWA deployment:
    - Test install behavior on real Android/iOS/browser devices.
    - Verify offline cache, update flow, writing drafts, vocabulary, and progress.
    - Test connectivity-triggered sync.
 
-6. Build optimization:
+8. Build optimization:
    - Reduce the 500 kB+ JavaScript chunk warning.
    - Consider code splitting/manual chunks.
 
 ### Future modules/features
 
 - PD3 content is intentionally coming soon.
+- The current vocabulary architecture uses the same 60-card FVU trin 4
+  vocabulary set for every day. This is a remaining learning-experience issue:
+  Day 2-7 vocabulary is not day-specific.
+- A proper fix is to create day-specific vocabulary subsets or 60 vocabulary
+  cards per day, then connect each day to its own vocabulary set.
 - Additional exam modules require content, vocabulary, progress, and module
   registry entries.
 - Paid AI API integration remains future.

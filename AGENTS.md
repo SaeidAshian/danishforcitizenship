@@ -36,6 +36,31 @@ If the attachment is unavailable, ask the user for the exact specification rathe
 Do not treat `src/content.ts` or generated reference data as native-reviewed Danish.
 Native Danish review is still required before release.
 
+AI-generated educational material can be convincing but wrong. Before release,
+have a qualified Danish reviewer check all passages, questions, explanations,
+short-answer variations, spelling rules, model answers, vocabulary, and UI text.
+Do not claim native Danish review unless it actually happened.
+
+The project is for a real Danish examination. Official examination and
+citizenship requirements can change. At least every 3 months, and before any
+new exam material release, check the official Danish education website and
+the relevant Danish ministry/agency website for changes to:
+
+- Approved Danish-language examinations for citizenship
+- The official approved examination list, including the L98 list
+- FVU trin 4 requirements and accepted qualifications
+- Retake/revalidation rules for people who already have FVU
+- Exam formats, levels, word counts, dates, and new examination material
+- Added or removed exam modules
+
+When official rules change, update the app, content, explanations, and
+`HANDOFF.md`. Add more exam material only after checking current official
+requirements and reviewing it with a qualified Danish reviewer.
+
+Never reintroduce the `ẽ`/tilde-on-e typo in Danish `et` or common Danish
+words. Run a Unicode scan for `ẽ` and other unexpected accent characters
+before release. Do not assume an AI-generated accent is correct.
+
 ## Development rules
 
 - Preserve existing React/Vite/Tailwind/Firebase setup.
@@ -92,5 +117,6 @@ Do not assume the branch or commit state is unchanged after the user commits/pus
 6. Implement only the remaining items listed in `HANDOFF.md`.
 7. Add focused tests for changed behavior.
 8. Run tests, validation, build, and Worker syntax check.
-9. Report real command output.
-10. Clearly list remaining blockers.
+9. Check official Danish education/ministry sources for rule changes.
+10. Report real command output.
+11. Clearly list remaining blockers.

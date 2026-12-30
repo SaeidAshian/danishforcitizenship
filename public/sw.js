@@ -11,6 +11,13 @@ self.addEventListener('activate', event => {
   self.clients.claim()
 })
 
+self.addEventListener('message', event => {
+  if (event.data?.type !== 'CACHE_URLS') return
+  event.waitUntil(caches.open(CACHE).then(cache => Promise.all(
+    (event.data.urls || []).map(url => fetch(url).then(response => response.ok && cache.put(url, response.clone())).catch(() => undefined)),
+  )))
+})
+
 self.addEventListener('fetch', event => {
   if (event.request.method !== 'GET') return
   event.respondWith(fetch(event.request).then(response => {

@@ -1,7 +1,8 @@
 import { initializeApp } from 'firebase/app'
-import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged, type User } from 'firebase/auth'
+import { createUserWithEmailAndPassword, getAuth, GoogleAuthProvider, signInWithEmailAndPassword, signInWithPopup, signOut, onAuthStateChanged, type User } from 'firebase/auth'
 import { doc, getDoc, serverTimestamp, setDoc, Timestamp } from 'firebase/firestore'
 import { enableIndexedDbPersistence, getFirestore } from 'firebase/firestore'
+import { mergeProgress, type ProgressData } from './progress'
 
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
@@ -30,6 +31,16 @@ export async function signIn() {
   await signInWithPopup(auth, new GoogleAuthProvider())
 }
 
+export async function registerWithEmail(email: string, password: string) {
+  if (!auth) throw new Error('Firebase is not configured.')
+  await createUserWithEmailAndPassword(auth, email, password)
+}
+
+export async function signInWithEmail(email: string, password: string) {
+  if (!auth) throw new Error('Firebase is not configured.')
+  await signInWithEmailAndPassword(auth, email, password)
+}
+
 export async function signOutUser() {
   if (!auth) throw new Error('Firebase is not configured.')
   await signOut(auth)
@@ -48,11 +59,12 @@ export async function syncProgress(localProgress: Record<string, unknown>) {
   const ref = doc(db, 'users', auth.currentUser.uid, 'app', 'progress')
   const remote = await getDoc(ref)
   const remoteData = remote.data()
-  const localUpdated = Number(localProgress.updatedAt || 0)
   const remoteUpdated = remoteData?.updatedAt instanceof Timestamp ? remoteData.updatedAt.toMillis() : 0
-  if (!remote.exists() || localUpdated >= remoteUpdated) {
-    await setDoc(ref, { ...localProgress, updatedAt: serverTimestamp() })
-  } else {
-    localStorage.setItem('dansk-progress', JSON.stringify(remoteData))
-  }
+  const localData = localProgress as ProgressData
+  const remotePlain = remote.exists()
+    ? { ...(remoteData as ProgressData), updatedAt: remoteUpdated } as ProgressData
+    : {} as ProgressData
+  const merged = mergeProgress(localData, remotePlain)
+  await setDoc(ref, { ...merged, updatedAt: serverTimestamp() })
+  localStorage.setItem('dansk-progress', JSON.stringify(merged))
 }

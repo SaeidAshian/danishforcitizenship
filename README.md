@@ -1,121 +1,117 @@
-# Dansk på vej
+# Dansk4Pas
 
-“Dansk på vej” is a responsive Danish education app for adult learners preparing for Danish citizenship/practical Danish assessments. Explanations are in simple English.
+Independent Danish examination preparation at `dansk4pas.dk`. It is not an official government website. Practice results do not guarantee an official exam pass or citizenship.
 
-## 1. Architecture
+## Architecture
 
-- React + TypeScript + Vite frontend
-- Tailwind CSS
-- Hash-based in-app navigation, with no unnecessary routing dependency
-- Educational content in `src/content.ts`, separate from UI and logic
-- Reusable quiz and writing components in `src/App.tsx`
-- Local progress and writing drafts in `localStorage`
-- Optional Firebase Authentication and Cloud Firestore
-- PWA manifest and service worker
-- Future AI and Capacitor integrations remain frontend-independent
+- React 18 + TypeScript + Vite + Tailwind CSS
+- One SPA under dansk4pas.dk; hash navigation and responsive exam selector
+- `src/modules.ts` is the exam registry. FVU trin 4 is active; PD3 is coming soon.
+- `src/content.ts` and `src/data/days2-7.ts` contain structured educational data.
+- `src/types.ts` defines questions, writing, vocabulary, and day types.
+- `src/contentValidation.ts` validates IDs, fields, answer options, day assignments, passage/model counts.
+- `src/progress.ts` performs key-by-key safe merge; module keys remain independent.
+- `src/firebase.ts` optional Firebase Auth/Firestore; guest localStorage works without Firebase.
+- `src/services/writingCorrection.ts` is a future secure-backend AI interface.
+- `workers/support-worker.js` is a Cloudflare Worker support endpoint.
+- PWA manifest/service worker cache app shell/assets; localStorage persists drafts/progress offline.
 
-## 2. Run locally
+## Run locally
 
 Requirements: Node.js 18+ and npm.
 
 ```sh
 npm install
+cp .env.example .env.local
 npm run dev
 ```
 
-Open the URL printed by Vite. Guest mode works without credentials and no paid service is required.
+Firebase and support variables are optional. Guest mode works without them. Vite prints the local URL.
 
-## 3. Production build
+## Build and test
 
 ```sh
+npm test
+npm run validate
 npm run build
 npm run preview
 ```
 
-The deployable output is `dist/`.
+`npm test` runs all Vitest tests. `npm run validate` validates the question bank. `npm run build` runs TypeScript and Vite production build. `dist/` is deployable.
 
-## 4. Cloudflare Pages
+## Cloudflare Pages
 
-In Cloudflare Pages, create a project from this repository:
+Create a Pages project from the repository:
 
 - Build command: `npm run build`
-- Build output directory: `dist`
-- Node.js version: 18 or newer
+- Output: `dist`
+- Node: 18+
+- Environment: Firebase `VITE_*` values and `VITE_SUPPORT_ENDPOINT=/api/support`
 
-You can also upload `dist/` after a local build. Configure Firebase environment variables in Pages → Settings → Environment variables. Cloudflare Pages supports SPA fallback: configure a fallback to `/index.html` if a future route history system is used; the current hash routes need no fallback.
+The current hash routing needs no SPA fallback. For future history routing, configure `/index.html` fallback.
 
-## 5. Firebase
+Connect `dansk4pas.dk` in Pages → Custom domains. Configure DNS in Cloudflare. SSL is automatic.
 
-Copy `.env.example` to `.env.local` and fill the Firebase web app values. Never put service-account keys or other secrets in `VITE_*` variables or in source control.
+## Firebase
 
-Enable Google Authentication or another provider in Firebase Console. Create a Firestore database. Restrict access with rules such as:
+Copy `.env.example` to `.env.local`; fill Firebase web app values. Never put service-account credentials or secrets in `VITE_*`.
 
-```text
-rules_version = '2';
-service cloud.firestore {
-  match /databases/{database}/documents {
-    match /users/{uid}/{document=**} {
-      allow read, write: if request.auth != null && request.auth.uid == uid;
-    }
-  }
-}
-```
+Enable Google and Email/Password authentication. Create Firestore. Deploy `firestore.rules`; it allows a signed-in user to access only `users/{uid}`.
 
-The app is designed for guest use before Firebase is configured. `src/firebase.ts` defines the optional sign-in and safe sync interfaces. Sync merges by `updatedAt` and does not overwrite a newer remote record with stale local data.
+Guest progress/drafts stay in localStorage. Authenticated progress syncs by key and timestamp. Independent module keys avoid stale overwrite. Remote/local `updatedAt` is compared, and per-score `updatedAt` protects newer module progress.
 
-## 6. Add exercises
+## Add questions/days
 
-Content types are in `src/types.ts`. Add or edit days in `src/content.ts`. Keep a day separate from UI code.
+Question fields are in `src/types.ts`. Add a real day to `src/data/days2-7.ts` or a new data module. A day requires original passage, five reading questions, ten technique, ten spelling, preparation, writing assignment/model/checklist, vocabulary. Keep IDs unique and module/day/category/difficulty/tags correct.
 
-- Use three options for `ChoiceQuestion`.
-- Set `answer` to the zero-based correct option.
-- Write short answers as simple, transparent rule-based checks.
-- Keep reading text around 200-300 words.
-- Reading exercises should have five questions and combine multiple-choice and short answers.
-- Technique and spelling should have at least ten questions.
+New questions do not require UI changes. Run `npm run validate` and `npm test`. Native Danish review remains required before release.
 
-## 7. Generate more practice days
+For 30/60/90-day expansion, append days to a module's `days` array. No app redesign.
 
-Add one real passage, five real reading questions, ten technique questions, ten spelling questions, one preparation exercise, and one writing assignment to `src/content.ts`. Do not duplicate day shells or add placeholder text. Update `titles`, `prepTexts`, `prompts`, `models`, and `passages` consistently.
+## Add PD3 later
 
-If generating content automatically, have a Danish-language reviewer validate every answer and explanation.
+Add a registry entry in `src/modules.ts` with a new `id`, name, status, days, vocabulary. Add PD3 data modules and independent progress keys. The selector and one-app domain adapt from registry data. Do not create a separate website/path.
 
-## 8. Validate educational content
+## Support email and Worker
 
-Before release:
+Public address: `support@dansk4pas.dk`. Incoming mail can use Cloudflare Email Routing to your personal Gmail, but the personal Gmail address must never appear in frontend, HTML, public config, browser responses, or GitHub.
 
-1. Verify the answer index points to the correct option.
-2. Confirm explanations match the passage or rule.
-3. Check each question has exactly three options.
-4. Count reading passages.
-5. Count technique and spelling questions (10 minimum).
-6. Verify short-answer accepted variations.
-7. Check model answers are original and 120-150 words where applicable.
-8. Run spelling and grammar review with a qualified Danish reviewer.
-9. Test keyboard navigation and mobile layout.
-10. Run `npm run build`.
+The form posts to `VITE_SUPPORT_ENDPOINT` or `/api/support`. `workers/support-worker.js` validates JSON, name/email/message, spam patterns, honeypot, and rate limits via KV. Production delivery requires `SUPPORT_WEBHOOK_URL` and `SUPPORT_WEBHOOK_TOKEN`; `SUPPORT_WEBHOOK_URL` must be a private server-side webhook. Bind KV as `RATE_LIMIT`. Without KV and with a webhook, Worker returns 503. Without webhook, development fallback accepts only for local development. Never expose a private destination or token.
 
-JavaScript cannot reliably judge open-ended Danish essay quality. The app does not make that claim.
+Cloudflare Worker setup:
 
-## 9. Add AI correction later
+1. Create Worker from `workers/support-worker.js`.
+2. Add route `dansk4pas.dk/api/support*`.
+3. Bind KV namespace `RATE_LIMIT`.
+4. Set `SUPPORT_WEBHOOK_URL` and `SUPPORT_WEBHOOK_TOKEN` secrets.
+5. Configure the private webhook to send to `support@dansk4pas.dk`.
+6. Configure Cloudflare Email Routing incoming support email to your Gmail.
 
-Create a frontend service interface, for example `src/services/writingCorrection.ts`, with methods such as `correct(text, task)`. Keep provider calls in Cloudflare Workers or another server-side service. Do not place provider secrets in VITE variables or frontend code. The initial button copies a structured external-prompt template; no paid API is integrated.
+No public automatic reply is implemented.
 
-## 10. Capacitor
+## AI correction later
 
-The Vite build can be packaged later:
+`src/services/writingCorrection.ts` defines `WritingCorrectionService`. Future provider calls must run in a Cloudflare Worker/backend. Never put provider API keys in `VITE_*` or frontend code. The initial UI copies a structured external AI prompt. It does not claim JavaScript can evaluate open-ended Danish writing.
+
+## Capacitor
+
+The Vite build can later be packaged:
 
 ```sh
 npm install @capacitor/core @capacitor/cli
-npx cap init "Dansk på vej" "dk.danskpaavej.app"
+npx cap init "Dansk4Pas" "dk.dansk4pas.app"
 npm run build
 npx cap add android
 npx cap sync
 npx cap open android
 ```
 
-Set Capacitor `webDir` to `dist` and keep provider secrets outside frontend code.
+Set Capacitor `webDir` to `dist`; keep secrets server-side. Native offline storage/PWA behavior should be verified on devices.
 
 ## Privacy
 
-Guest progress and drafts stay in local browser storage. Firebase must be configured to sync; Firestore rules must ensure students can access only their own `users/{uid}` data.
+Guest progress/drafts are local browser storage. Authenticated progress uses Firestore under `users/{uid}`. Support form sends name/email/message to a private secure backend; no personal Gmail appears publicly. Firebase web config is public app configuration, not secret.
+
+## Native Danish reviewer
+
+Native Danish reviewer validation remains a required blocker. No native review is claimed by this implementation.

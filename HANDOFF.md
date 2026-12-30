@@ -1,0 +1,174 @@
+# Handoff: FVU trin 4 remaining implementation
+
+## Current state
+
+This handoff covers the continuation from merged Day 1 on branch
+`feature/fvu4-remaining-full-spec`.
+
+At the time this file was created, the branch had uncommitted changes.
+The user intended to commit and push them. Before continuing, check the
+current branch, worktree, and commit history; do not assume this state is
+still current.
+
+## What was completed
+
+### Educational content
+
+- Day 1 remains the merged baseline.
+- Days 2-7 were added in `src/data/days2-7.ts`.
+- Each of Days 2-7 has:
+  - Original Danish passage
+  - Five reading questions
+  - At least ten technique sentence-fill questions
+  - At least ten spelling questions
+  - Planning/preparation data
+  - Writing assignment
+  - 120-150 word model answer
+  - Checklist/evaluation guidance
+  - Vocabulary data
+- Day 1 planning notes are displayed.
+- Læseteknik is sentence-fill/choose the right word.
+- Options are shuffled in the quiz UI.
+- Quiz state resets between quizzes.
+- Dark-mode quiz text has readable classes.
+- Short-answer checking uses normalization and accepted variations.
+- Known wrong Danish phrases were corrected:
+  - `bussene` -> `busserne`
+  - `energydrik` -> `energidrik`
+
+### Platform
+
+- Dynamic exam registry in `src/modules.ts`
+- FVU trin 4 active
+- PD3 coming soon
+- Module-specific progress/vocabulary keys
+- Seven-day dashboard
+- Completion status and percentage
+- Estimated practice time
+- Optional timer
+- Start/pause/resume/review/repeat behavior
+- Email/password Firebase auth
+- Google Firebase auth
+- Safe per-module Firestore merge/sync behavior
+- Owner-only Firestore rules
+- Support form in `src/support.ts`
+- Secure Cloudflare Worker in `workers/support-worker.js`
+- Worker input validation, spam checks, honeypot, optional KV rate limiting
+- Development fallback for support delivery
+- PWA offline status
+- Service-worker cache/update behavior
+- Local draft/progress persistence
+- Connectivity-triggered sync
+- Future AI writing-correction interface in `src/services/writingCorrection.ts`
+- README, `.env.example`, `.gitignore`, and Firestore rules updated
+
+### Tests
+
+The latest verified test run before this handoff:
+
+```text
+npm test
+2 test files passed
+11 tests passed
+```
+
+The latest verified content validation run:
+
+```text
+npm run validate
+1 test file passed
+4 tests passed
+```
+
+The latest verified build:
+
+```text
+npm run build
+52 modules transformed
+dist built successfully in 2.67s
+```
+
+Build warning:
+
+```text
+Some chunks are larger than 500 kB after minification.
+```
+
+Worker syntax check:
+
+```text
+node --check workers/support-worker.js
+```
+
+This command passed.
+
+## Remaining work
+
+### Required before release
+
+1. Native Danish reviewer:
+   - Review all Danish exercise text, passages, explanations, model answers,
+     vocabulary, interface text, and generated reference data.
+   - Correct any Danish that is unnatural or grammatically wrong.
+   - Do not claim native review has happened until a qualified reviewer actually
+     reviewed the content.
+
+2. Browser/mobile audit:
+   - No browser tool was available in the implementation harness.
+   - Test 320px mobile layout, desktop layout, keyboard navigation,
+     focus states, route/hash navigation, dark mode, and WCAG 2.2 AA behavior.
+
+3. Firebase deployment:
+   - Configure real Firebase environment variables.
+   - Enable Google provider and email/password provider.
+   - Deploy Firestore rules.
+   - Test authenticated progress merge/sync with real accounts.
+
+4. Cloudflare support deployment:
+   - Configure Worker route.
+   - Configure KV namespace/rate limit binding.
+   - Configure secure support webhook URL/token.
+   - Configure Cloudflare Email Routing or a secure delivery service.
+   - Test development fallback and real delivery.
+   - Never expose personal Gmail or private destination addresses.
+
+5. PWA deployment:
+   - Test install behavior on real Android/iOS/browser devices.
+   - Verify offline cache, update flow, writing drafts, vocabulary, and progress.
+   - Test connectivity-triggered sync.
+
+6. Build optimization:
+   - Reduce the 500 kB+ JavaScript chunk warning.
+   - Consider code splitting/manual chunks.
+
+### Future modules/features
+
+- PD3 content is intentionally coming soon.
+- Additional exam modules require content, vocabulary, progress, and module
+  registry entries.
+- Paid AI API integration remains future.
+- Capacitor Android/iOS packaging remains future.
+- Secure backend AI correction remains future.
+
+## Solution summary
+
+The solution uses a modular exam registry so FVU trin 4 and PD3 are selected
+inside one application/domain. FVU trin 4 is active and has seven practice
+days. PD3 is coming soon. Educational content is data-driven and separate
+from UI logic. Guest progress/drafts use localStorage. Authenticated progress
+uses Firestore with module-specific keys and safe timestamp merge behavior.
+Support delivery uses a secure Worker. PWA behavior uses a service worker,
+cache, online/offline status, and connectivity-triggered sync.
+
+## Important cautions
+
+- `reference-exercises.html` was generated after the original file was missing.
+  It is a reference source, not a recovered original.
+- Days 2-7 were generated from the specification and reference structure.
+  They require native Danish review.
+- The existing generated model answers and passages are not guaranteed native
+  Danish quality.
+- The support Worker is secure only when deployed with the required bindings
+  and webhook credentials.
+- Frontend-only support cannot safely hide a private destination.
+- The initial AI correction is prompt-copy only; no paid API is integrated.

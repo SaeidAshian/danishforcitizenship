@@ -1,4 +1,5 @@
 import { fvu4Vocabulary } from './data/vocabulary'
+import { remainingPracticeDays } from './data/days2-7'
 import type { ChoiceQuestion, PracticeDay, ReadingQuestion } from './types'
 
 const q = (
@@ -75,7 +76,7 @@ Jeg håber, I kan svare senest den 30. marts. Hvis I har brug for en adresse ell
 Med venlig hilsen
 [Dit navn]`
 
-export const practiceDays: PracticeDay[] = [{
+const day1: PracticeDay = {
   id: 'fvu4-day1',
   moduleId: 'fvu-trin-4',
   day: 1,
@@ -98,4 +99,6 @@ export const practiceDays: PracticeDay[] = [{
   modelAnswer,
   criteria: ['Besvarer prompten', 'Bruger passende tone', 'Giver relevante detaljer', 'Har klar struktur', 'Holder 120-150 ord'],
   vocabulary: fvu4Vocabulary,
-}]
+}
+
+export const practiceDays: PracticeDay[] = [day1, ...remainingPracticeDays]

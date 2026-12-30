@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { practiceDays } from './content'
 import { validateQuestionBank } from './contentValidation'
 import { shuffleOptions } from './utils'
+import { getFvu4VocabularyForDay } from './data/vocabulary'
 
 describe('FVU trin 4 Day 1 content', () => {
   it('passes question bank validation, word counts, and required fields', () => {
@@ -29,5 +30,22 @@ describe('FVU trin 4 Day 1 content', () => {
     const broken = structuredClone(practiceDays)
     broken[0].readingQuestions[1].id = broken[0].readingQuestions[0].id
     expect(validateQuestionBank(broken).some(error => error.includes('Duplicate question id'))).toBe(true)
+  })
+
+  it('uses day-specific vocabulary subsets for Days 2-7', () => {
+    expect(getFvu4VocabularyForDay(1)).toHaveLength(60)
+    for (let day = 2; day <= 7; day += 1) {
+      const cards = getFvu4VocabularyForDay(day)
+      expect(cards).toHaveLength(10)
+      expect(new Set(cards.map(card => card.id)).size).toBe(10)
+    }
+  })
+
+  it('rejects the tilde-on-e typo and unexpected combining accents', () => {
+    const content = JSON.stringify(practiceDays)
+    const contentWithoutDanishEtOrEn = content.replace(/(?:ét|én)/g, '')
+    expect(content).not.toMatch(/\u1EBD/)
+    expect(content).not.toMatch(/[\u0300-\u036F]/)
+    expect(contentWithoutDanishEtOrEn).not.toMatch(/[àáâäãçéèêëíìîïñóòôöõúùûüýÿ]/)
   })
 })

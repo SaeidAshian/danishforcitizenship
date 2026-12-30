@@ -62,3 +62,19 @@ export const fvu4Vocabulary: VocabularyCard[] = [
   { id:'v59', word:'tekniker', article:'en', english:'technician', example:'Teknikeren skal godkende maskinen.', difficulty:'beginner' },
   { id:'v60', word:'vedligeholdelse', article:'en', english:'maintenance', example:'Borgerservice er lukket på grund af vedligeholdelse.', difficulty:'intermediate' },
 ]
+
+const vocabularyById = new Map(fvu4Vocabulary.map(card => [card.id, card]))
+
+const dayVocabularyIds: Record<number, string[]> = {
+  2: ['v01','v03','v11','v20','v29','v32','v35','v43','v46','v50'],
+  3: ['v07','v09','v16','v25','v45','v49','v52','v56','v57','v28'],
+  4: ['v05','v06','v15','v18','v27','v33','v55','v59','v60','v11'],
+  5: ['v01','v12','v13','v20','v32','v39','v41','v50','v18','v29'],
+  6: ['v16','v20','v21','v34','v52','v57','v32','v29','v43','v46'],
+  7: ['v07','v08','v23','v28','v36','v37','v42','v48','v56','v43'],
+}
+
+export function getFvu4VocabularyForDay(day: number): VocabularyCard[] {
+  if (day === 1) return fvu4Vocabulary
+  return (dayVocabularyIds[day] || []).map(id => vocabularyById.get(id)).filter((card): card is VocabularyCard => Boolean(card))
+}

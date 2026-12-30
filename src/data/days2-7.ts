@@ -1,4 +1,4 @@
-import { fvu4Vocabulary } from './vocabulary'
+import { getFvu4VocabularyForDay } from './vocabulary'
 import type { ChoiceQuestion, PracticeDay, ReadingQuestion } from '../types'
 
 const moduleId = 'fvu-trin-4'
@@ -126,5 +126,5 @@ criteria:['Har klar påstand','Bruger mindst to argumenter','Tager modargument o
 export const remainingPracticeDays: PracticeDay[] = seeds.map(s=>{
   const technique=makeTechnique(s.day,s.context)
   const spelling=makeSpelling(s.day,s.spelling)
-  return {id:`fvu4-day${s.day}`,moduleId,day:s.day,title:s.title,level:s.level,textType:s.textType,passage:s.passage,readingQuestions:s.readings,technique,spelling,prep:s.prep,writingPrompt:s.prompt,modelAnswer:s.model,criteria:s.criteria,vocabulary:fvu4Vocabulary}
+  return {id:`fvu4-day${s.day}`,moduleId,day:s.day,title:s.title,level:s.level,textType:s.textType,passage:s.passage,readingQuestions:s.readings,technique,spelling,prep:s.prep,writingPrompt:s.prompt,modelAnswer:s.model,criteria:s.criteria,vocabulary:getFvu4VocabularyForDay(s.day)}
 })

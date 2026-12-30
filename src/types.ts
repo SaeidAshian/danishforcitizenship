@@ -1,4 +1,10 @@
 export type ChoiceQuestion = {
+  id: string
+  moduleId: string
+  category: 'reading' | 'technique' | 'spelling'
+  day: number
+  difficulty: 'beginner' | 'intermediate' | 'advanced'
+  tags: string[]
   prompt: string
   options: [string, string, string]
   answer: number
@@ -16,9 +22,21 @@ export type WritingPrep = {
   points: string[]
   structure: string[]
   example: string
+  planningNotes: string
+}
+
+export type VocabularyCard = {
+  id: string
+  word: string
+  article?: string
+  english: string
+  example: string
+  difficulty: 'beginner' | 'intermediate' | 'advanced'
 }
 
 export type PracticeDay = {
+  id: string
+  moduleId: string
   day: number
   title: string
   level: string
@@ -31,5 +49,5 @@ export type PracticeDay = {
   writingPrompt: string
   modelAnswer: string
   criteria: string[]
-  vocabulary: { word: string; meaning: string }[]
+  vocabulary: VocabularyCard[]
 }

@@ -2,13 +2,14 @@ import { useEffect, useMemo, useState } from 'react'
 import { practiceDays } from './content'
 import type { ChoiceQuestion, PracticeDay, ReadingQuestion } from './types'
 import { firebaseConfigured, observeUser, signIn, signOutUser, syncProgress } from './firebase'
+import { checkShortAnswer, shuffleOptions, wordCount } from './utils'
 
-const routes = ['home','practice','reading','technique','spelling','writing','vocabulary','progress','settings'] as const
+const routes = ['home','practice','reading','technique','spelling','writing','vocabulary','progress','settings','support'] as const
 type Route = typeof routes[number]
 
 const routeNames: Record<Route,string> = {
   home:'Start', practice:'Dagens øvelse', reading:'Læsning', technique:'Læseteknik',
-  spelling:'Stavning', writing:'Skrivning', vocabulary:'Ordforråd', progress:'Mine fremskridt', settings:'Indstillinger'
+  spelling:'Stavning', writing:'Skrivning', vocabulary:'Ordforråd', progress:'Mine fremskridt', settings:'Indstillinger', support:'Kontakt support'
 }
 
 function readProgress() {
@@ -17,14 +18,6 @@ function readProgress() {
 
 function saveProgress(next: Record<string, unknown>) {
   localStorage.setItem('dansk-progress', JSON.stringify(next))
-}
-
-function wordCount(text: string) {
-  return text.trim() ? text.trim().split(/\s+/).length : 0
-}
-
-function normalize(text: string) {
-  return text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim()
 }
 
 type ReviewCard = { id:string; due:number; interval:number }
@@ -45,6 +38,10 @@ function scheduleReview(id:string, correct:boolean) {
 function Quiz({ questions, onScore, title, scheduleKey }: { questions: ChoiceQuestion[] | ReadingQuestion[]; onScore?: (score:number,total:number)=>void; title:string; scheduleKey:string }) {
   const [answers,setAnswers] = useState<Record<number,number|string>>({})
   const [submitted,setSubmitted] = useState<Record<number,boolean>>({})
+  const shuffled = useMemo(() => questions.map(question => {
+    if ((question as ReadingQuestion).kind === 'short') return null
+    return shuffleOptions(question.options, question.answer)
+  }), [questions])
   const submit = (i:number) => {
     setSubmitted(s => ({...s,[i]:true}))
     const q=questions[i]
@@ -52,7 +49,7 @@ function Quiz({ questions, onScore, title, scheduleKey }: { questions: ChoiceQue
     let correct=false
     if ((q as ReadingQuestion).kind==='short') {
       const accepted=(q as ReadingQuestion).accepted || []
-      correct=typeof a==='string' && accepted.some(x=>normalize(x)===normalize(a))
+      correct=typeof a==='string' && checkShortAnswer(a, accepted)
     } else correct=a===q.answer
     scheduleReview(`${scheduleKey}-${i}`,correct)
   }
@@ -60,7 +57,7 @@ function Quiz({ questions, onScore, title, scheduleKey }: { questions: ChoiceQue
     const a = answers[i]
     if ((q as ReadingQuestion).kind === 'short') {
       const accepted = (q as ReadingQuestion).accepted || []
-      return typeof a === 'string' && accepted.some(x => normalize(x) === normalize(a))
+      return typeof a === 'string' && checkShortAnswer(a, accepted)
     }
     return a === q.answer
   }
@@ -71,16 +68,19 @@ function Quiz({ questions, onScore, title, scheduleKey }: { questions: ChoiceQue
     <h2 className="text-2xl font-bold">{title}</h2>
     {questions.map((q,i) => {
       const rq = q as ReadingQuestion
-      return <article key={i} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-soft">
+      return       <article key={i} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-soft dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
         <p className="mb-4 font-semibold">{i+1}. {q.prompt}</p>
         {rq.kind === 'short' ? <div className="flex gap-3">
           <label className="sr-only" htmlFor={`short-${i}`}>Dit svar</label>
-          <input id={`short-${i}`} className="min-w-0 flex-1 rounded-xl border border-slate-300 px-4 py-3" value={typeof answers[i] === 'string' ? answers[i] as string : ''} onChange={e=>setAnswers(a=>({...a,[i]:e.target.value}))} />
+          <input id={`short-${i}`} className="min-w-0 flex-1 rounded-xl border border-slate-300 px-4 py-3 dark:border-slate-600 dark:bg-slate-950 dark:text-slate-100" value={typeof answers[i] === 'string' ? answers[i] as string : ''} onChange={e=>setAnswers(a=>({...a,[i]:e.target.value}))} />
           <button className="rounded-xl bg-brand px-4 py-3 font-semibold text-white" onClick={()=>submit(i)} disabled={!answers[i]}>Tjek</button>
         </div> : <div className="grid gap-2">
-          {q.options.map((option,j) => <button key={option} onClick={()=>{setAnswers(a=>({...a,[i]:j})); setSubmitted(s=>({...s,[i]:true})); scheduleReview(`${scheduleKey}-${i}`,j===q.answer)}} className={`rounded-xl border px-4 py-3 text-left ${submitted[i] && j === q.answer ? 'border-green-600 bg-green-50' : submitted[i] && answers[i] === j ? 'border-red-500 bg-red-50' : 'border-slate-300 hover:border-brand'}`}>{option}</button>)}
+          {shuffled[i]?.options.map((option,j) => {
+            const originalIndex = shuffled[i]?.originalIndices[j] ?? j
+            return <button key={`${option}-${j}`} onClick={()=>{setAnswers(a=>({...a,[i]:originalIndex})); setSubmitted(s=>({...s,[i]:true})); scheduleReview(`${scheduleKey}-${i}`,originalIndex===q.answer)}} className={`rounded-xl border px-4 py-3 text-left dark:text-slate-100 ${submitted[i] && originalIndex === q.answer ? 'border-green-600 bg-green-50 dark:bg-green-950' : submitted[i] && answers[i] === originalIndex ? 'border-red-500 bg-red-50 dark:bg-red-950' : 'border-slate-300 hover:border-brand dark:border-slate-600'}`}>{option}</button>
+          })}
         </div>}
-        {submitted[i] && <div className={`mt-4 rounded-xl p-4 ${isCorrect(q,i) ? 'bg-green-50 text-green-900' : 'bg-amber-50 text-amber-950'}`} role="status">
+        {submitted[i] && <div className={`mt-4 rounded-xl p-4 ${isCorrect(q,i) ? 'bg-green-50 text-green-900 dark:bg-green-950 dark:text-green-100' : 'bg-amber-50 text-amber-950 dark:bg-amber-950 dark:text-amber-100'}`} role="status">
           <strong>{isCorrect(q,i) ? 'Rigtigt.' : 'Ikke helt.'}</strong> {q.explanation}
         </div>}
       </article>
@@ -102,6 +102,17 @@ function Writing({ day }: {day:PracticeDay}) {
   return <section className="space-y-5">
     <h2 className="text-2xl font-bold">Skriftlig fremstilling – dag {day.day}</h2>
     <div className="rounded-2xl bg-sky p-5"><strong>Opgave:</strong><p className="mt-2">{day.writingPrompt}</p></div>
+    <details className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-900">
+      <summary className="cursor-pointer font-bold">Skriveforberedelse – planlægningsnoter</summary>
+      <div className="mt-4 space-y-3 text-slate-700 dark:text-slate-200">
+        <p><strong>Modtager:</strong> {day.prep.recipient}</p>
+        <p><strong>Formål:</strong> {day.prep.purpose}</p>
+        <p><strong>Hovedpunkter:</strong> {day.prep.points.join(', ')}</p>
+        <p><strong>Struktur:</strong> {day.prep.structure.join(' → ')}</p>
+        <p><strong>Eksempel:</strong> {day.prep.example}</p>
+        <p className="rounded-xl bg-sky p-4 text-ink"><strong>Planlægningsnoter:</strong> {day.prep.planningNotes}</p>
+      </div>
+    </details>
     <div>
       <label htmlFor="writing" className="mb-2 block font-semibold">Dit svar</label>
       <textarea id="writing" value={text} onChange={e=>setText(e.target.value)} rows={12} className="w-full rounded-2xl border border-slate-300 p-4" />
@@ -112,7 +123,7 @@ function Writing({ day }: {day:PracticeDay}) {
       <span aria-live="polite" className="self-center text-sm">{copyStatus}</span>
     </div>
     <details className="rounded-2xl border border-slate-200 bg-white p-5">
-      <h3 className="font-bold"><summary>Modelanswer</summary></h3>
+      <h3 className="font-bold"><summary>Model answer</summary></h3>
       <p className="mt-3 whitespace-pre-wrap">{day.modelAnswer}</p>
     </details>
     <div className="rounded-2xl border border-slate-200 bg-white p-5">
@@ -143,7 +154,7 @@ function App() {
   const score = (category:string, value:number,total:number) => {
     const p=readProgress(); p[category]={score:value,total,updatedAt:Date.now()}; p.updatedAt=Date.now(); saveProgress(p)
   }
-  const navRoutes: Route[] = ['home','practice','reading','technique','spelling','writing','vocabulary','progress','settings']
+  const navRoutes: Route[] = ['home','practice','reading','technique','spelling','writing','vocabulary','progress','settings','support']
 
   const content = useMemo(()=>{
     if(route==='home') return <Home navigate={navigate} day={day} setDay={setDay}/>
@@ -154,14 +165,18 @@ function App() {
     if(route==='writing') return <Writing day={current}/>
     if(route==='vocabulary') return <Vocabulary day={current}/>
     if(route==='progress') return <Progress/>
+    if(route==='support') return <Support/>
     return <Settings dark={dark} setDark={setDark}/>
   },[route,current,day,dark])
 
-  return <div className="min-h-screen bg-paper dark:bg-slate-950 dark:text-slate-100">
+  return <div key={`${route}-${day}`} className="min-h-screen bg-paper dark:bg-slate-950 dark:text-slate-100">
     <header className="sticky top-0 z-20 border-b border-slate-200 bg-paper/95 backdrop-blur dark:border-slate-800 dark:bg-slate-950/95">
       <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3">
-        <button onClick={()=>navigate('home')} className="flex items-center gap-3 text-left"><span className="grid h-10 w-10 place-items-center rounded-xl bg-brand text-lg font-bold text-white">D</span><span><strong className="block">Dansk på vej</strong><small className="text-slate-500">Prøve i Dansk 3</small></span></button>
-        <span className="rounded-full bg-sky px-3 py-1 text-sm font-semibold text-ink">Dag {day}</span>
+        <button onClick={()=>navigate('home')} className="flex items-center gap-3 text-left"><span className="grid h-10 w-10 place-items-center rounded-xl bg-brand text-lg font-bold text-white">D</span><span><strong className="block">Dansk4Pas</strong><small className="text-slate-500">FVU trin 4 · uafhængig forberedelse</small></span></button>
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <button disabled className="rounded-full bg-brand px-3 py-1 text-sm font-semibold text-white">FVU trin 4 · aktiv</button>
+          <button disabled className="rounded-full border border-slate-300 px-3 py-1 text-sm font-semibold text-slate-500 dark:border-slate-600">PD3 · coming soon</button>
+        </div>
       </div>
     </header>
     <div className="mx-auto grid max-w-7xl md:grid-cols-[220px_1fr]">
@@ -177,13 +192,19 @@ function Home({navigate,day,setDay}:{navigate:(r:Route)=>void;day:number;setDay:
   return <div className="space-y-7">
     <section className="overflow-hidden rounded-3xl bg-brand text-white shadow-soft">
       <div className="grid gap-6 p-7 md:grid-cols-[1fr_auto] md:p-10">
-        <div><p className="mb-2 font-semibold text-emerald-100">Dit daglige studieområde</p><h1 className="text-3xl font-bold md:text-5xl">Lær dansk, et tydeligt skridt ad gangen.</h1><p className="mt-4 max-w-xl text-lg text-emerald-50">Øv læsning, teknik, stavning og skriftlig fremstilling. Du behøver ikke låse fremtidige dage.</p></div>
+        <div><p className="mb-2 font-semibold text-emerald-100">Dit daglige studieområde</p><h1 className="text-3xl font-bold md:text-5xl">FVU trin 4, ét skridt ad gangen.</h1><p className="mt-4 max-w-xl text-lg text-emerald-50">Øv læsning, teknik, stavning og skriftlig fremstilling. Dag 1 er klar. Dage 2–7 kommer senere.</p></div>
         <button onClick={()=>navigate('practice')} className="self-end rounded-2xl bg-coral px-6 py-4 font-bold text-ink">Start dagens øvelse</button>
       </div>
     </section>
     <section>
-      <h2 className="mb-4 text-2xl font-bold">Syv øvedage</h2>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{practiceDays.map(d=><button key={d.day} onClick={()=>{setDay(d.day);navigate('practice')}} className={`rounded-2xl border p-4 text-left ${day===d.day?'border-brand bg-emerald-50':'border-slate-200 bg-white dark:bg-slate-900'}`}><span className="text-sm font-semibold text-brand">Dag {d.day}</span><strong className="mt-1 block">{d.title}</strong><small>{d.level}</small></button>)}</div>
+      <h2 className="mb-4 text-2xl font-bold">Øvedage</h2>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {practiceDays.map(d=><button key={d.day} onClick={()=>{setDay(d.day);navigate('practice')}} className={`rounded-2xl border p-4 text-left ${day===d.day?'border-brand bg-emerald-50':'border-slate-200 bg-white dark:bg-slate-900'}`}><span className="text-sm font-semibold text-brand">Dag {d.day}</span><strong className="mt-1 block">{d.title}</strong><small>{d.level}</small></button>)}
+        {[2,3,4,5,6,7].map(d=><button key={d} disabled className="rounded-2xl border border-slate-200 bg-slate-100 p-4 text-left text-slate-500 dark:bg-slate-900"><span className="text-sm font-semibold">Dag {d}</span><strong className="mt-1 block">Coming soon</strong></button>)}
+      </div>
+    </section>
+    <section className="rounded-2xl border border-slate-200 bg-white p-5 text-sm text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
+      <strong>Uafhængig forberedelsesservice.</strong> Dansk4Pas er ikke en officiel myndighedswebsite. Beståelse af øvelser giver ikke garanti for beståelse af en officiel prøve eller dansk statsborgerskab.
     </section>
   </div>
 }
@@ -204,7 +225,7 @@ function Reading({day}:{day:PracticeDay}) {
 }
 
 function Vocabulary({day}:{day:PracticeDay}) {
-  return <section><h1 className="text-3xl font-bold">Ordforråd – dag {day.day}</h1><div className="mt-5 grid gap-3">{day.vocabulary.map(v=><article key={v.word} className="rounded-2xl border border-slate-200 bg-white p-5 dark:bg-slate-900"><strong>{v.word}</strong><p className="text-slate-600 dark:text-slate-300">{v.meaning}</p></article>)}</div></section>
+  return <section><h1 className="text-3xl font-bold">Ordforråd – dag {day.day}</h1><p className="mt-2 text-slate-600 dark:text-slate-300">60 originale FVU trin 4-kort. Artiklen, den engelske betydning og et dansk eksempel vises.</p><div className="mt-5 grid gap-3 sm:grid-cols-2">{day.vocabulary.map(v=><article key={v.id} className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-900"><strong>{v.article ? `${v.article} ${v.word}` : v.word}</strong><p className="mt-1 text-slate-700 dark:text-slate-200">{v.english}</p><p className="mt-2 text-sm text-slate-600 dark:text-slate-300">{v.example}</p><small className="mt-2 block text-brand">{v.difficulty}</small></article>)}</div></section>
 }
 
 function Progress() {
@@ -252,6 +273,16 @@ function Settings({dark,setDark}:{dark:boolean;setDark:(v:boolean)=>void}) {
       </div>}
       {user && <p className="mt-3 text-sm">Signed in as {user.email || user.uid}</p>}
       <p className="mt-3 text-sm" aria-live="polite">{message}</p>
+    </div>
+  </section>
+}
+
+function Support() {
+  return <section className="space-y-5">
+    <h1 className="text-3xl font-bold">Kontakt support</h1>
+    <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-900">
+      <p>Send en e-mail til <a className="font-semibold text-brand underline" href="mailto:support@dansk4pas.dk">support@dansk4pas.dk</a>.</p>
+      <p className="mt-3 text-sm text-slate-600 dark:text-slate-300">Denne version bruger din e-mailklient. En sikker Cloudflare Pages Functions-endpoint med spambeskyttelse og rate limiting skal konfigureres før en webformular kan bruges sikkert.</p>
     </div>
   </section>
 }

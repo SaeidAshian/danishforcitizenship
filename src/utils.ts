@@ -14,7 +14,10 @@ export function normalizeAnswer(text: string) {
 
 export function checkShortAnswer(answer: string, accepted: string[]) {
   const normalized = normalizeAnswer(answer)
-  return accepted.some(value => normalizeAnswer(value) === normalized)
+  return accepted.some(value => {
+    const acceptedNormalized = normalizeAnswer(value)
+    return normalized === acceptedNormalized || normalized.includes(acceptedNormalized)
+  })
 }
 
 export type ShuffledOptions = {

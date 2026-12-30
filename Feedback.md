@@ -44,6 +44,173 @@ word counts. Show me the real test output.
 A native Danish speaker must check everything before it is published.
 this is an example of one file day
 day1.ts:
+
+import type { DayInput } from "../build.ts";
+import { letterChecks, letterPhrases } from "./checks.ts";
+
+export const day1: DayInput = {
+  day: 1,
+  title: "Beskeder i hverdagen",
+  difficulty: 1,
+
+  reading: {
+    textType: "Everyday information",
+    title: "Nyt bookingsystem i vaskeriet",
+    text: `Fra mandag den 1. marts 2027 skal du booke tid i vaskeriet på en ny måde. Den gamle tavle bliver taget ned. Fremover booker du på beboernes hjemmeside eller på skærmen ved døren til vaskeriet.
+
+# Sådan gør du
+
+1. Log ind med dit lejlighedsnummer og den kode, du får i din postkasse inden den 20. februar.
+2. Vælg dag, tid og maskine. Du kan booke op til 14 dage frem.
+3. Hold din nøglebrik op foran skærmen, når du kommer. Så starter din tid.
+
+# Regler
+
+Hver lejlighed kan højst have to bookede tider ad gangen. En tid varer tre timer. Hvis du ikke er kommet senest 20 minutter efter, at din tid er begyndt, må en anden beboer overtage den.
+
+Kan du ikke bruge din tid, skal du afbestille den. Det er gratis, hvis du gør det mindst to timer før. Ellers koster det 25 kr., som bliver lagt oven i din næste husleje.
+
+# Priser
+
+Det koster 18 kr. at vaske og 8 kr. at bruge tørretumbleren i en halv time. Pengene bliver trukket sammen med huslejen, så du skal ikke længere bruge mønter.
+
+# Brug for hjælp?
+
+Vi ved, at det kan være svært at lære et nyt system. Derfor står viceværten klar i vaskeriet onsdag den 24. og torsdag den 25. februar kl. 16-18. Her kan du prøve systemet og stille spørgsmål.
+
+Har du mistet din nøglebrik, kan du købe en ny på kontoret for 100 kr.
+
+Venlig hilsen
+Boligforeningen Skovkanten`,
+    glossary: [
+      { danish: "fremover", english: "from now on" },
+      { danish: "en nøglebrik", english: "a key tag" },
+      { danish: "ad gangen", english: "at a time" },
+      { danish: "at overtage", english: "to take over" },
+      { danish: "at afbestille", english: "to cancel" },
+      { danish: "en vicevært", english: "a caretaker" },
+    ],
+    questions: [
+      {
+        id: "las-1",
+        q: "Hvad er nyt fra den 1. marts?",
+        right: "Man skal booke tid digitalt.",
+        wrong: ["Vaskeriet flytter til en anden bygning.", "Det bliver gratis at vaske."],
+        why: "“Fremover booker du på beboernes hjemmeside eller på skærmen.” Fremover means from now on.",
+        tags: ["reading"],
+      },
+      {
+        id: "las-2",
+        q: "Din tid begynder kl. 10.00, men du er ikke kommet. Hvornår må en anden overtage tiden?",
+        right: "Efter kl. 10.20.",
+        wrong: ["Med det samme kl. 10.00.", "Først kl. 13.00."],
+        why: "The rule is 20 minutes after your time starts. 13.00 is when the three hours end.",
+        tags: ["reading"],
+      },
+      {
+        id: "las-3",
+        q: "Du afbestiller din tid én time før. Hvad sker der?",
+        right: "Du skal betale 25 kr.",
+        wrong: ["Det er gratis.", "Du mister din nøglebrik."],
+        why: "It is only free “mindst to timer før”. Ellers (otherwise) it costs 25 kr. One hour is too late.",
+        tags: ["reading"],
+      },
+      {
+        id: "las-4",
+        q: "Hvordan betaler man for at vaske?",
+        keywords: [["husleje*"]],
+        answer: "Man betaler sammen med huslejen.",
+        why: "“Pengene bliver trukket sammen med huslejen.” You do not use coins (mønter) any more.",
+        tags: ["short-answer"],
+      },
+      {
+        id: "las-5",
+        q: "Hvem kan hjælpe dig med det nye system?",
+        keywords: [["vicevært*"]],
+        answer: "Viceværten kan hjælpe i vaskeriet den 24. og 25. februar.",
+        why: "Look under “Brug for hjælp?”. En vicevært is a caretaker. Står klar means is ready to help.",
+        tags: ["short-answer"],
+      },
+    ],
+  },
+
+  // prettier-ignore
+  teknik: [
+    { id: "lt-01", q: "Kan du ___ mig nummeret på din læge?", right: "sende", wrong: ["sænke", "sinke"], why: "Sende = send. Sænke = lower. Sinke = delay.", tags: ["similar-words"] },
+    { id: "lt-02", q: "Jeg har ___ min pung på bordet.", right: "lagt", wrong: ["lavt", "ligget"], why: "Lægge, har lagt = put something down. Lavt = low. Har ligget = has been lying.", tags: ["similar-words"] },
+    { id: "lt-03", q: "Der er meget ___ på vejene mellem kl. 7 og 9.", right: "trafik", wrong: ["taktik", "teknik"], why: "Trafik = traffic. Taktik = tactics. Teknik = technique.", tags: ["similar-words"] },
+    { id: "lt-04", q: "Min bror er ___ end mig. Han er 40, og jeg er 32.", right: "ældre", wrong: ["ældste", "elsker"], why: "Ældre end = older than. Ældste = oldest. Elsker = loves.", tags: ["similar-words"] },
+    { id: "lt-05", q: "Vil du ___ døren efter dig? Det trækker.", right: "lukke", wrong: ["lokke", "lykke"], why: "Lukke = close. Lokke = tempt. Lykke = happiness. The vowel changes the word.", tags: ["similar-words"] },
+    { id: "lt-06", q: "Jeg kan ikke komme i morgen, ___ jeg skal til tandlæge.", right: "fordi", wrong: ["derfor", "selvom"], why: "Fordi gives the reason. Derfor gives the result. Selvom = although.", tags: ["linking-words"] },
+    { id: "lt-07", q: "Kommunen har sendt dig et brev. Du skal ___ på det inden fredag.", right: "svare", wrong: ["spare", "sværge"], why: "Svare på et brev = answer a letter. Spare = save money. Sværge = swear.", tags: ["similar-words"] },
+    { id: "lt-08", q: "Vi skal ___ flybilletterne i god tid.", right: "bestille", wrong: ["bestå", "beskytte"], why: "Bestille = order, book. Bestå = pass an exam. Beskytte = protect.", tags: ["similar-words"] },
+    { id: "lt-09", q: "Børnene skal have ___ på, når de cykler.", right: "hjelm", wrong: ["hjem", "hjul"], why: "Hjelm = helmet. Hjem = home. Hjul = wheel.", tags: ["similar-words"] },
+    { id: "lt-10", q: "Det er ___ at parkere foran porten.", right: "forbudt", wrong: ["forbundet", "forbedret"], why: "Forbudt = not allowed. Forbundet = connected. Forbedret = improved.", tags: ["similar-words"] },
+  ],
+
+  // prettier-ignore
+  stavning: [
+    { id: "st-01", q: "Du må ikke ___ din nøgle.", right: "glemme", wrong: ["gleme", "glæmme"], why: "The e is short, so the m is double: glemme.", tags: ["double-consonants"] },
+    { id: "st-02", q: "___ på vores vej er meget gamle.", right: "Husene", wrong: ["Husende", "Husne"], why: "Husene = the houses. -ene means “the” + plural.", tags: ["ene-ende"] },
+    { id: "st-03", q: "Han glemte sin ___ i bussen.", right: "madpakke", wrong: ["mad pakke", "madpake"], why: "Mad + pakke = one word. Keep the double k from pakke.", tags: ["compound-words"] },
+    { id: "st-04", q: "Skriv din ___ og dit postnummer.", right: "adresse", wrong: ["addresse", "adrese"], why: "Danish adresse has one d and double s. English has double d.", tags: ["foreign-patterns"] },
+    { id: "st-05", q: "Hun ___ i København.", right: "bor", wrong: ["bo", "bår"], why: "At bo, hun bor. In the present tense the verb ends in -r.", tags: ["common-mistakes"] },
+    { id: "st-06", q: "Min datter har fået mange nye ___ i klassen.", right: "venner", wrong: ["vener", "vænner"], why: "En ven, flere venner: double n. Vænner comes from vænne sig til = get used to.", tags: ["double-consonants"] },
+    { id: "st-07", q: "Filmen var både sjov og ___.", right: "spændende", wrong: ["spændene", "spænende"], why: "Spændende = exciting. It ends in -ende and keeps the silent d in the middle: spænd-ende.", tags: ["ene-ende"] },
+    { id: "st-08", q: "Læg brevet i ___.", right: "postkassen", wrong: ["post kassen", "postekassen"], why: "Post + kasse = one word, with no extra letter.", tags: ["compound-words"] },
+    { id: "st-09", q: "Jeg er begyndt på et ___ i regnskab.", right: "kursus", wrong: ["cursus", "kurssus"], why: "Danish writes k here, and there is only one s in the middle: kursus.", tags: ["foreign-patterns"] },
+    { id: "st-10", q: "Jeg ved ikke, ___ han arbejder.", right: "hvor", wrong: ["vor", "hvår"], why: "The h is silent, but you must write it: hvor, hvad, hvem, hvornår.", tags: ["common-mistakes"] },
+  ],
+
+  planning: {
+    recipient: { id: "pl-recipient", q: "Hvem skal læse beskeden?", right: "Naboerne i opgangen", wrong: ["Håndværkerne, der laver køkkenet", "Boligforeningens kontor"], why: "You write to the people who will hear the noise. You can be friendly: Kære naboer.", tags: ["planning"] },
+    purpose: { id: "pl-purpose", q: "Hvad er formålet med beskeden?", right: "At fortælle om støjen og undskylde", wrong: ["At klage over støj fra naboerne i opgangen", "At invitere naboerne til at se køkkenet"], why: "The purpose decides the tone. Here you are the one who makes noise, so you explain and say sorry.", tags: ["planning"] },
+    notes: [
+      { label: "Hvad skal ske?", help: "What will happen, and where do you live?", example: "nyt køkken, 2. sal tv., støj i opgangen" },
+      { label: "Hvornår?", help: "Dates and times.", example: "11.–15. januar, kl. 8–16, mest larm mandag" },
+      { label: "Undskyld og hjælp", help: "What do you do to make it easier?", example: "pause kl. 12–13, trappen bliver gjort ren" },
+      { label: "Kontakt", help: "How can they reach you?", example: "bank på efter kl. 17, eller ring" },
+    ],
+    orderExplanation: "Start with the news, then the details. Say sorry when the reader knows what it is about. End with how to contact you.",
+  },
+
+  writing: {
+    topic: "Everyday message",
+    title: "Støj i opgangen",
+    instruction: "Du får nyt køkken, og håndværkerne larmer i en uge. Skriv en besked til dine naboer.",
+    points: [
+      "Fortæl, hvad der skal ske, og hvornår.",
+      "Undskyld for støjen, og fortæl, hvad du gør for at hjælpe.",
+      "Skriv, hvordan naboerne kan kontakte dig.",
+    ],
+    phrases: letterPhrases,
+    checklist: [
+      "I say what will happen, where and when.",
+      "I say sorry and tell what I do to help.",
+      "I say how the neighbours can contact me.",
+      ...letterChecks,
+    ],
+    model: `Kære naboer
+
+Jeg bor på anden sal til venstre, og i næste uge får jeg nyt køkken. Derfor vil der desværre være en del støj i opgangen.
+
+Håndværkerne arbejder fra mandag den 11. januar til fredag den 15. januar. De begynder kl. 8 og slutter senest kl. 16. Det larmer mest om mandagen, for der river de det gamle køkken ned. De andre dage bliver det mere roligt.
+
+Jeg er ked af, at det giver problemer for jer. Jeg har bedt håndværkerne om at holde pause mellem kl. 12 og 13, så små børn kan sove til middag. De gør også trappen ren hver dag, før de går hjem.
+
+Hvis I har spørgsmål, er I velkomne til at banke på min dør efter kl. 17. I kan også ringe eller skrive til mig på 12 34 56 78.
+
+Tak for jeres tålmodighed.
+
+Venlig hilsen
+Leila Karimi, 2. tv.`,
+    modelExplanation: "The neighbours get the facts first: what, where and when. The tone is friendly, and she offers something in return for the noise.",
+  },
+};
+
+
+
+Ignore the thing that ask for attach file as I could not attach but take the point that will improve the solution:
 # Feedback: danishforcitizenship
 
 Checked: `main` at commit `654bed3` (30 December 2026). I read all the code, ran the tests and the build, and used the app in Edge at phone size.

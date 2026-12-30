@@ -1,4 +1,5 @@
 import { fvu4Vocabulary } from './data/vocabulary'
+import { day1Replacement } from './data/day1-replacement'
 import { remainingPracticeDays } from './data/days2-7'
 import type { ChoiceQuestion, PracticeDay, ReadingQuestion } from './types'
 
@@ -101,4 +102,4 @@ const day1: PracticeDay = {
   vocabulary: fvu4Vocabulary,
 }
 
-export const practiceDays: PracticeDay[] = [day1, ...remainingPracticeDays]
+export const practiceDays: PracticeDay[] = [day1Replacement, ...remainingPracticeDays]

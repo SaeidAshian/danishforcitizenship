@@ -3,6 +3,7 @@ import { practiceDays } from './content'
 import { validateQuestionBank } from './contentValidation'
 import { shuffleOptions } from './utils'
 import { getFvu4VocabularyForDay } from './data/vocabulary'
+import { validateExerciseQuality } from './contentQuality'
 
 describe('FVU trin 4 Day 1 content', () => {
   it('passes question bank validation, word counts, and required fields', () => {
@@ -47,5 +48,22 @@ describe('FVU trin 4 Day 1 content', () => {
     expect(content).not.toMatch(/\u1EBD/)
     expect(content).not.toMatch(/[\u0300-\u036F]/)
     expect(contentWithoutDanishEtOrEn).not.toMatch(/[àáâäãçéèêëíìîïñóòôöõúùûüýÿ]/)
+  })
+
+  it('detects identical options and repeated questions', () => {
+    const errors = validateExerciseQuality([
+      { id:'a', prompt:'Hvad?', options:['rigtigt','rigtigt','forkert'], answer:0 },
+      { id:'b', prompt:'  Hvad? ', options:['kort','mellem','langt'], answer:0 },
+    ])
+    expect(errors).toContain('Identical options: a')
+    expect(errors).toContain('Repeated question: b')
+  })
+
+  it('detects a longest correct answer and model answers outside 120-150 words', () => {
+    const errors = validateExerciseQuality([
+      { id:'a', prompt:'Vælg.', options:['kort','den længste mulighed','mellem'], answer:1 },
+    ], ['one two'])
+    expect(errors).toContain('Correct answer is the longest option: a')
+    expect(errors).toContain('Model answer 1 has 2 words')
   })
 })

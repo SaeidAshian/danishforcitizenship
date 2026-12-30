@@ -1,4 +1,4 @@
-export type SupportPayload = { name: string; email: string; message: string }
+export type SupportPayload = { name: string; email: string; message: string; website?: string }
 
 export async function postSupport(payload: SupportPayload) {
   const endpoint = import.meta.env.VITE_SUPPORT_ENDPOINT || '/api/support'

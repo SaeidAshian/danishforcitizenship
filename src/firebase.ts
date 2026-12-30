@@ -65,6 +65,18 @@ export async function syncProgress(localProgress: Record<string, unknown>) {
     ? { ...(remoteData as ProgressData), updatedAt: remoteUpdated } as ProgressData
     : {} as ProgressData
   const merged = mergeProgress(localData, remotePlain)
-  await setDoc(ref, { ...merged, updatedAt: serverTimestamp() })
+  const localAccountData: Record<string,string> = {}
+  Object.keys(localStorage).forEach(key => {
+    if (key === 'dansk-review' || key === 'dansk-current-day' || key.startsWith('dansk-answers-') || key.startsWith('writing-draft-') || key.startsWith('writing-plan-') || key.startsWith('dansk-timer-')) {
+      const value = localStorage.getItem(key)
+      if (value !== null) localAccountData[key] = value
+    }
+  })
+  const localAccountUpdated = Number(localStorage.getItem('dansk-account-data-updated-at')) || Number(localProgress.updatedAt) || 0
+  const remoteAccountData = (remoteData?.accountData || {}) as Record<string,string>
+  const remoteAccountUpdated = Number(remoteData?.accountDataUpdatedAt) || 0
+  const chosenAccountData = localAccountUpdated >= remoteAccountUpdated ? localAccountData : remoteAccountData
+  Object.entries(chosenAccountData).forEach(([key,value]) => localStorage.setItem(key,value))
+  await setDoc(ref, { ...merged, accountData: chosenAccountData, accountDataUpdatedAt: Math.max(localAccountUpdated, remoteAccountUpdated), updatedAt: serverTimestamp() })
   localStorage.setItem('dansk-progress', JSON.stringify(merged))
 }

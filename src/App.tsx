@@ -1,16 +1,17 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useState, type FormEvent } from 'react'
 import type { ChoiceQuestion, PracticeDay, ReadingQuestion } from './types'
 import { firebaseConfigured, observeUser, registerWithEmail, signIn, signInWithEmail, signOutUser, syncProgress } from './firebase'
 import { checkShortAnswer, shuffleOptions, wordCount } from './utils'
 import { examModules, getExamModule } from './modules'
 import { selectPracticeDay } from './daily'
 import { postSupport } from './support'
+import { fvu4Vocabulary } from './data/vocabulary'
 
 const routes = ['home','practice','reading','technique','spelling','writing','vocabulary','progress','settings','support'] as const
 type Route = typeof routes[number]
 
 const routeNames: Record<Route,string> = {
-  home:'Start', practice:'Daglig øvelse', reading:'Læsforståelse', technique:'Læseteknik',
+  home:'Start', practice:'Daglig øvelse', reading:'Læseforståelse', technique:'Læseteknik',
   spelling:'Stavning', writing:'Skriftlig fremstilling', vocabulary:'Ordforråd', progress:'Mine fremskridt', settings:'Indstillinger', support:'Kontakt support'
 }
 
@@ -22,11 +23,18 @@ function saveProgress(next: Record<string, unknown>) {
   localStorage.setItem('dansk-progress', JSON.stringify(next))
 }
 
+function clearAccountData() {
+  const keys = Object.keys(localStorage)
+  keys.forEach(key => {
+    if (key === 'dansk-progress' || key === 'dansk-review' || key === 'dansk-session' || key === 'dansk-current-day' || key === 'dansk-account-data-updated-at' || key.startsWith('dansk-answers-') || key.startsWith('writing-draft-') || key.startsWith('writing-plan-') || key.startsWith('dansk-timer-')) localStorage.removeItem(key)
+  })
+}
+
 function formatProgressKey(key: string) {
   const match = key.match(/^(.+)-day-(\d+)-(reading|technique|spelling)$/)
   if (!match) return key
   const moduleName = match[1] === 'fvu-trin-4' ? 'FVU trin 4' : match[1]
-  const categoryName = { reading:'Læsforståelse', technique:'Læseteknik', spelling:'Stavning' }[match[3]]
+  const categoryName = { reading:'Læseforståelse', technique:'Læseteknik', spelling:'Stavning' }[match[3]]
   return `${moduleName} · Dag ${match[2]} · ${categoryName}`
 }
 
@@ -43,16 +51,22 @@ function scheduleReview(id:string, correct:boolean) {
     : 1
   const next = {id,due:Date.now()+interval*86400000,interval}
   localStorage.setItem('dansk-review', JSON.stringify([...cards.filter(c=>c.id!==id),next]))
+  localStorage.setItem('dansk-account-data-updated-at',String(Date.now()))
 }
 
 function Quiz({ questions, onScore, title, scheduleKey }: { questions: ChoiceQuestion[] | ReadingQuestion[]; onScore?: (score:number,total:number)=>void; title:string; scheduleKey:string }) {
-  const [answers,setAnswers] = useState<Record<number,number|string>>({})
-  const [submitted,setSubmitted] = useState<Record<number,boolean>>({})
+  const storageKey = `dansk-answers-${scheduleKey}`
+  const saved = useMemo(() => {
+    try { return JSON.parse(localStorage.getItem(storageKey) || '{}') as { answers?:Record<number,number|string>; submitted?:Record<number,boolean> } } catch { return {} }
+  }, [storageKey])
+  const [answers,setAnswers] = useState<Record<number,number|string>>(saved.answers || {})
+  const [submitted,setSubmitted] = useState<Record<number,boolean>>(saved.submitted || {})
   const shuffled = useMemo(() => questions.map(question => {
     if ((question as ReadingQuestion).kind === 'short') return null
     return shuffleOptions(question.options, question.answer)
   }), [questions])
   const submit = (i:number) => {
+    if (submitted[i]) return
     setSubmitted(s => ({...s,[i]:true}))
     const q=questions[i]
     const a=answers[i]
@@ -74,6 +88,10 @@ function Quiz({ questions, onScore, title, scheduleKey }: { questions: ChoiceQue
   useEffect(() => {
     if (Object.keys(submitted).length === questions.length) onScore?.(questions.filter((q,i) => isCorrect(q,i)).length, questions.length)
   }, [submitted])
+  useEffect(() => {
+    localStorage.setItem(storageKey, JSON.stringify({ answers, submitted }))
+    localStorage.setItem('dansk-account-data-updated-at',String(Date.now()))
+  }, [answers, submitted, storageKey])
   return <section className="space-y-5">
     <h2 className="text-2xl font-bold">{title}</h2>
     {questions.map((q,i) => {
@@ -87,7 +105,7 @@ function Quiz({ questions, onScore, title, scheduleKey }: { questions: ChoiceQue
         </div> : <div className="grid gap-2">
           {shuffled[i]?.options.map((option,j) => {
             const originalIndex = shuffled[i]?.originalIndices[j] ?? j
-            return <button key={`${option}-${j}`} onClick={()=>{setAnswers(a=>({...a,[i]:originalIndex})); setSubmitted(s=>({...s,[i]:true})); scheduleReview(`${scheduleKey}-${i}`,originalIndex===q.answer)}} className={`rounded-xl border px-4 py-3 text-left dark:text-slate-100 ${submitted[i] && originalIndex === q.answer ? 'border-green-600 bg-green-50 dark:bg-green-950' : submitted[i] && answers[i] === originalIndex ? 'border-red-500 bg-red-50 dark:bg-red-950' : 'border-slate-300 hover:border-brand dark:border-slate-600'}`}>{option}</button>
+            return <button key={`${option}-${j}`} disabled={submitted[i]} onClick={()=>{if(submitted[i])return;setAnswers(a=>({...a,[i]:originalIndex})); setSubmitted(s=>({...s,[i]:true})); scheduleReview(`${scheduleKey}-${i}`,originalIndex===q.answer)}} className={`rounded-xl border px-4 py-3 text-left dark:text-slate-100 disabled:cursor-default ${submitted[i] && originalIndex === q.answer ? 'border-green-600 bg-green-50 dark:bg-green-950' : submitted[i] && answers[i] === originalIndex ? 'border-red-500 bg-red-50 dark:bg-red-950' : 'border-slate-300 hover:border-brand dark:border-slate-600'}`}>{option}</button>
           })}
         </div>}
         {submitted[i] && <div className={`mt-4 rounded-xl p-4 ${isCorrect(q,i) ? 'bg-green-50 text-green-900 dark:bg-green-950 dark:text-green-100' : 'bg-amber-50 text-amber-950 dark:bg-amber-950 dark:text-amber-100'}`} role="status">
@@ -102,8 +120,13 @@ function Writing({ day, moduleId }: {day:PracticeDay; moduleId:string}) {
   const key = `writing-draft-${moduleId}-${day.day}`
   const [text,setText] = useState(localStorage.getItem(key) || '')
   const [copyStatus,setCopyStatus] = useState('')
+  const planKey = `writing-plan-${moduleId}-${day.day}`
+  const [plan,setPlan] = useState(() => {
+    try { return JSON.parse(localStorage.getItem(planKey) || '{}') as { recipient?:string; purpose?:string; points?:string; structure?:string } } catch { return {} }
+  })
   const count = wordCount(text)
-  useEffect(()=>localStorage.setItem(key,text),[text,key])
+  useEffect(()=>{localStorage.setItem(key,text);localStorage.setItem('dansk-account-data-updated-at',String(Date.now()))},[text,key])
+  useEffect(()=>{localStorage.setItem(planKey,JSON.stringify(plan));localStorage.setItem('dansk-account-data-updated-at',String(Date.now()))},[plan,planKey])
   const copyPrompt = async () => {
     const prompt = `You are helping a Danish citizenship exam student. Give feedback in simple English.\n\nWriting task:\n${day.writingPrompt}\n\nStudent text:\n${text || '[No draft written yet]'}\n\nPlease:\n1. Correct Danish spelling.\n2. Correct Danish grammar.\n3. Correct word order.\n4. Count the words.\n5. Explain important mistakes in simple English.\n6. Suggest three improvements.\n7. State whether the text is close to the 120-150 word target.\n\nDo not claim that an automated check can fully judge essay quality.`
     await navigator.clipboard.writeText(prompt)
@@ -123,9 +146,19 @@ function Writing({ day, moduleId }: {day:PracticeDay; moduleId:string}) {
         <p className="rounded-xl bg-sky p-4 text-ink dark:bg-slate-800 dark:text-slate-100"><strong>Planlægningsnoter:</strong> {day.prep.planningNotes}</p>
       </div>
     </details>
+    <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-900">
+      <h3 className="font-bold">Lav din egen plan i tre trin</h3>
+      <div className="mt-4 grid gap-4">
+        <label>1. Modtager og formål<textarea value={plan.recipient || ''} onChange={e=>setPlan(p=>({...p,recipient:e.target.value}))} rows={2} placeholder="Hvem skriver du til, og hvad vil du opnå?" className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 dark:border-slate-600 dark:bg-slate-950" /></label>
+        <label>2. Hovedpunkter<textarea value={plan.purpose || ''} onChange={e=>setPlan(p=>({...p,purpose:e.target.value}))} rows={3} placeholder="Hvad skal læseren vide?" className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 dark:border-slate-600 dark:bg-slate-950" /></label>
+        <label>3. Struktur og nøgleord<textarea value={plan.points || ''} onChange={e=>setPlan(p=>({...p,points:e.target.value}))} rows={3} placeholder="Hilsen, problem, detaljer, ønsket handling, afslutning" className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 dark:border-slate-600 dark:bg-slate-950" /></label>
+      </div>
+      <p className="mt-4 text-sm text-slate-600 dark:text-slate-300"><strong>Eksempel fra opgaven:</strong> {day.prep.planningNotes}</p>
+    </div>
     <div>
       <label htmlFor="writing" className="mb-2 block font-semibold">Dit svar</label>
       <textarea id="writing" value={text} onChange={e=>setText(e.target.value)} rows={12} className="w-full rounded-2xl border border-slate-300 bg-white p-4 text-slate-950 dark:border-slate-600 dark:bg-slate-950 dark:text-slate-100" />
+      {(plan.recipient || plan.purpose || plan.points) && <div className="mt-3 rounded-xl bg-sky p-4 text-ink dark:bg-slate-800 dark:text-slate-100"><strong>Dine planlægningsnoter:</strong><p className="mt-2 whitespace-pre-wrap">{[plan.recipient,plan.purpose,plan.points].filter(Boolean).join('\n')}</p></div>}
       <p className={`mt-2 font-semibold ${count >=120 && count<=150 ? 'text-green-700 dark:text-green-300' : 'text-amber-800 dark:text-amber-300'}`}>{count} ord · mål 120-150 ord</p>
     </div>
     <div className="flex flex-wrap gap-3">
@@ -133,7 +166,7 @@ function Writing({ day, moduleId }: {day:PracticeDay; moduleId:string}) {
       <span aria-live="polite" className="self-center text-sm">{copyStatus}</span>
     </div>
     <details className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
-      <summary className="cursor-pointer font-bold">Model svar</summary>
+      <summary className="cursor-pointer font-bold">Modelsvar</summary>
       <p className="mt-3 whitespace-pre-wrap text-slate-700 dark:text-slate-200">{day.modelAnswer}</p>
     </details>
     <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
@@ -149,10 +182,12 @@ function App() {
     const hash = location.hash.slice(1) as Route
     return routes.includes(hash) ? hash : 'home'
   })
-  const [day,setDay] = useState(1)
+  const [day,setDay] = useState(() => Number(localStorage.getItem('dansk-current-day')) || 1)
   const [selectedModuleId,setSelectedModuleId] = useState('fvu-trin-4')
   const [online,setOnline] = useState(navigator.onLine)
   const [dark,setDark] = useState(localStorage.getItem('dansk-dark') === 'true')
+  const [timerSeconds,setTimerSeconds] = useState(0)
+  const [timerRunning,setTimerRunning] = useState(false)
   const currentModule = getExamModule(selectedModuleId)
   const currentDays = currentModule.days
   const current = selectPracticeDay(currentDays, day)
@@ -168,6 +203,20 @@ function App() {
   useEffect(()=>{
     if(online) syncProgress(readProgress()).catch(()=>undefined)
   },[online])
+  useLayoutEffect(() => {
+    localStorage.setItem('dansk-current-day',String(day))
+    setTimerSeconds(Number(localStorage.getItem(`dansk-timer-${selectedModuleId}-${day}`)) || 0)
+    localStorage.setItem('dansk-account-data-updated-at',String(Date.now()))
+  }, [day, selectedModuleId])
+  useEffect(() => {
+    if (!timerRunning) return
+    const id = setInterval(() => setTimerSeconds(v => v + 1), 1000)
+    return () => clearInterval(id)
+  }, [timerRunning])
+  useEffect(() => {
+    localStorage.setItem(`dansk-timer-${selectedModuleId}-${day}`,String(timerSeconds))
+    localStorage.setItem('dansk-account-data-updated-at',String(Date.now()))
+  }, [timerSeconds, day, selectedModuleId])
   useEffect(()=> {
     document.documentElement.classList.toggle('dark',dark)
     localStorage.setItem('dansk-dark',String(dark))
@@ -182,7 +231,7 @@ function App() {
     if(currentModule.status==='coming-soon') return <ComingSoon moduleName={currentModule.name}/>
     if(!current) return <ComingSoon moduleName={currentModule.name}/>
     if(route==='home') return <Home navigate={navigate} day={day} setDay={setDay} days={currentDays} moduleId={currentModule.id} moduleName={currentModule.name}/>
-    if(route==='practice') return <Practice day={current} navigate={navigate}/>
+    if(route==='practice') return <Practice day={current} navigate={navigate} seconds={timerSeconds} running={timerRunning} setRunning={setTimerRunning} reset={()=>{setTimerRunning(false);setTimerSeconds(0)}}/>
     if(route==='reading') return <Reading day={current} onScore={(v,t)=>score('reading',v,t,current.day)}/>
     if(route==='technique') return <Quiz title={`Læseteknik – dag ${day}`} scheduleKey={`day-${day}-technique`} questions={current.technique} onScore={(v,t)=>score('technique',v,t,current.day)} />
     if(route==='spelling') return <Quiz title={`Stavning – dag ${day}`} scheduleKey={`day-${day}-spelling`} questions={current.spelling} onScore={(v,t)=>score('spelling',v,t,current.day)} />
@@ -191,7 +240,7 @@ function App() {
     if(route==='progress') return <Progress/>
     if(route==='support') return <Support/>
     return <Settings dark={dark} setDark={setDark}/>
-  },[route,current,currentModule,currentDays,day,dark])
+  },[route,current,currentModule,currentDays,day,dark,timerSeconds,timerRunning])
 
   return <div key={`${route}-${day}`} className="min-h-screen bg-paper dark:bg-slate-950 dark:text-slate-100">
     <header className="sticky top-0 z-20 border-b border-slate-200 bg-paper/95 backdrop-blur dark:border-slate-800 dark:bg-slate-950/95">
@@ -207,7 +256,7 @@ function App() {
       </div>
     </header>
     <div className="mx-auto grid max-w-7xl md:grid-cols-[220px_1fr]">
-      <nav aria-label="Hovedmenu" className="border-b border-slate-200 p-3 md:min-h-[calc(100vh-65px)] md:border-b-0 md:border-r dark:border-slate-800">
+      <nav aria-label="Hovedmenu" className="min-w-0 border-b border-slate-200 p-3 md:min-h-[calc(100vh-65px)] md:border-b-0 md:border-r dark:border-slate-800">
         <div className="flex gap-2 overflow-x-auto md:flex-col">{navRoutes.map(r=><button key={r} onClick={()=>navigate(r)} className={`whitespace-nowrap rounded-xl px-3 py-2 text-left ${route===r?'bg-brand text-white':'hover:bg-slate-200 dark:hover:bg-slate-800'}`}>{routeNames[r]}</button>)}</div>
       </nav>
       <main className="min-w-0 p-5 md:p-9">{content}</main>
@@ -221,7 +270,7 @@ function Home({navigate,day,setDay,days,moduleId,moduleName}:{navigate:(r:Route)
     const categories=['reading','technique','spelling']
     const complete=categories.filter(c=>progress[`${moduleId}-day-${n}-${c}`]).length
     const writingDraft=localStorage.getItem(`writing-draft-${moduleId}-${n}`)?.trim()
-    const completed=complete+(writingDraft?1:0)
+    const completed=complete+(writingDraft && wordCount(writingDraft)>=120?1:0)
     return {complete:completed,percent:Math.round(completed/(categories.length+1)*100)}
   }
   return <div className="space-y-7">
@@ -243,21 +292,18 @@ function Home({navigate,day,setDay,days,moduleId,moduleName}:{navigate:(r:Route)
   </div>
 }
 
-function Practice({day,navigate}:{day:PracticeDay;navigate:(r:Route)=>void}) {
-  const cards:[Route,string,string][]=[['reading','Læsforståelse','Læs teksten og svar på fem spørgsmål'],['technique','Læseteknik','Vælg det rigtige ord i en sætning'],['spelling','Stavning','Øv stavemønstre og særlige ord'],['writing','Skriveforberedelse og fremstilling','Planlæg, skriv og sammenlign med model svar']]
-  const [running,setRunning]=useState(false)
-  const [seconds,setSeconds]=useState(0)
-  useEffect(()=>{if(!running)return;const id=setInterval(()=>setSeconds(v=>v+1),1000);return()=>clearInterval(id)},[running])
+function Practice({day,navigate,seconds,running,setRunning,reset}:{day:PracticeDay;navigate:(r:Route)=>void;seconds:number;running:boolean;setRunning:(v:boolean)=>void;reset:()=>void}) {
+  const cards:[Route,string,string][]=[['reading','Læseforståelse','Læs teksten og svar på fem spørgsmål'],['technique','Læseteknik','Vælg det rigtige ord i en sætning'],['spelling','Stavning','Øv stavemønstre og særlige ord'],['writing','Skriveforberedelse og fremstilling','Planlæg, skriv og sammenlign med modelsvar']]
   return <section className="space-y-6">
     <div><p className="font-semibold text-brand">Dag {day.day} · {day.level}</p><h1 className="text-3xl font-bold">{day.title}</h1><p className="mt-2 text-slate-600 dark:text-slate-300">Teksttype: {day.textType}</p></div>
-    <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-sky p-4 text-ink dark:bg-slate-800 dark:text-slate-100"><strong>Valgfri timer:</strong><span aria-label={`Tid ${Math.floor(seconds/60)} minutter og ${seconds%60} sekunder`}>{Math.floor(seconds/60)}:{String(seconds%60).padStart(2,'0')}</span><span className="text-sm">Mål: 45–60 min</span><button onClick={()=>setRunning(v=>!v)} className="rounded-xl bg-brand px-3 py-2 font-semibold text-white">{running?'Pause':'Start / fortsæt'}</button><button onClick={()=>{setRunning(false);setSeconds(0)}} className="rounded-xl border border-brand px-3 py-2 font-semibold text-brand dark:border-emerald-300 dark:text-emerald-300">Nulstil</button></div>
+    <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-sky p-4 text-ink dark:bg-slate-800 dark:text-slate-100"><strong>Valgfri timer:</strong><span aria-label={`Tid ${Math.floor(seconds/60)} minutter og ${seconds%60} sekunder`}>{Math.floor(seconds/60)}:{String(seconds%60).padStart(2,'0')}</span><span className="text-sm">Mål: 45–60 min</span><button onClick={()=>setRunning(!running)} className="rounded-xl bg-brand px-3 py-2 font-semibold text-white">{running?'Pause':'Start / fortsæt'}</button><button onClick={reset} className="rounded-xl border border-brand px-3 py-2 font-semibold text-brand dark:border-emerald-300 dark:text-emerald-300">Nulstil</button></div>
     <div className="grid gap-4 md:grid-cols-2">{cards.map(([r,title,desc])=><button key={r} onClick={()=>navigate(r)} className="rounded-2xl border border-slate-200 bg-white p-6 text-left shadow-soft hover:border-brand dark:bg-slate-900"><strong className="text-xl">{title}</strong><p className="mt-2 text-slate-600 dark:text-slate-300">{desc}</p><span className="mt-4 inline-block font-semibold text-brand">Åbn →</span></button>)}</div>
   </section>
 }
 
 function Reading({day,onScore}:{day:PracticeDay;onScore:(score:number,total:number)=>void}) {
   return <div className="space-y-8">
-    <section><h1 className="text-3xl font-bold">Læsforståelse – dag {day.day}</h1><p className="mt-2 text-slate-600">Teksttype: {day.textType}</p><article className="mt-5 rounded-2xl border border-slate-200 bg-white p-6 text-lg leading-8 dark:bg-slate-900">{day.passage}</article></section>
+    <section><h1 className="text-3xl font-bold">Læseforståelse – dag {day.day}</h1><p className="mt-2 text-slate-600">Teksttype: {day.textType}</p><article className="mt-5 rounded-2xl border border-slate-200 bg-white p-6 text-lg leading-8 dark:bg-slate-900">{day.passage}</article></section>
     <Quiz title="Fem spørgsmål" scheduleKey={`day-${day.day}-reading`} questions={day.readingQuestions} onScore={onScore} />
   </div>
 }
@@ -269,7 +315,7 @@ function Vocabulary({day,module}:{day:PracticeDay;module:{name:string}}) {
     const matchesSearch=`${v.word} ${v.english} ${v.example}`.toLowerCase().includes(search.toLowerCase())
     return matchesSearch&&(difficulty==='all'||v.difficulty===difficulty)
   })
-  return <section><h1 className="text-3xl font-bold">Ordforråd – dag {day.day}</h1><p className="mt-2 text-slate-600 dark:text-slate-300">{module.name}-kort. Artiklen, den engelske betydning og et dansk eksempel vises.</p><div className="mt-5 grid gap-3 sm:grid-cols-[1fr_auto]"><label className="font-semibold">Søg efter ord eller betydning<input value={search} onChange={e=>setSearch(e.target.value)} className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-3 dark:border-slate-600 dark:bg-slate-950" /></label><label className="font-semibold">Niveau<select value={difficulty} onChange={e=>setDifficulty(e.target.value as typeof difficulty)} className="mt-1 block w-full rounded-xl border border-slate-300 px-3 py-3 dark:border-slate-600 dark:bg-slate-950"><option value="all">Alle niveauer</option><option value="beginner">Grundlæggende</option><option value="intermediate">Mellemliggende</option><option value="advanced">Avanceret</option></select></label></div><p className="mt-3 text-sm text-slate-600 dark:text-slate-300">{filtered.length} af {day.vocabulary.length} kort vises.</p><div className="mt-5 grid gap-3 sm:grid-cols-2">{filtered.map(v=><article key={v.id} className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-900"><strong>{v.article ? `${v.article} ${v.word}` : v.word}</strong><p className="mt-1 text-slate-700 dark:text-slate-200">{v.english}</p><p className="mt-2 text-sm text-slate-600 dark:text-slate-300">{v.example}</p><small className="mt-2 block text-brand">{v.difficulty}</small></article>)}</div></section>
+  return <section><h1 className="text-3xl font-bold">Ordforråd – dag {day.day}</h1><p className="mt-2 text-slate-600 dark:text-slate-300">{module.name}-kort. Artiklen, den engelske betydning og et dansk eksempel vises.</p><div className="mt-5 grid gap-3 sm:grid-cols-[1fr_auto]"><label className="font-semibold">Søg efter ord eller betydning<input value={search} onChange={e=>setSearch(e.target.value)} className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-3 dark:border-slate-600 dark:bg-slate-950" /></label><label className="font-semibold">Niveau<select value={difficulty} onChange={e=>setDifficulty(e.target.value as typeof difficulty)} className="mt-1 block w-full rounded-xl border border-slate-300 px-3 py-3 dark:border-slate-600 dark:bg-slate-950"><option value="all">Alle niveauer</option><option value="beginner">Grundlæggende</option><option value="intermediate">Mellemliggende</option><option value="advanced">Avanceret</option></select></label></div><p className="mt-3 text-sm text-slate-600 dark:text-slate-300">{filtered.length} af {day.vocabulary.length} kort vises.</p><div className="mt-5 grid gap-3 sm:grid-cols-2">{filtered.map(v=><article key={v.id} className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-900"><strong>{v.article ? `${v.article} ${v.word}` : v.word}</strong><p className="mt-1 text-slate-700 dark:text-slate-200">{v.english}</p><p className="mt-2 text-sm text-slate-600 dark:text-slate-300">{v.example}</p><small className="mt-2 block text-brand">{v.difficulty}</small><div className="mt-3 flex gap-2"><button onClick={()=>scheduleReview(`vocab-${v.id}`,true)} className="rounded-xl border border-brand px-3 py-2 text-sm font-semibold text-brand">Kendt</button><button onClick={()=>scheduleReview(`vocab-${v.id}`,false)} className="rounded-xl border border-amber-700 px-3 py-2 text-sm font-semibold text-amber-800">Øv igen</button></div></article>)}</div></section>
 }
 
 function ComingSoon({moduleName}:{moduleName:string}) {
@@ -284,7 +330,7 @@ function Progress() {
   const due=reviews.filter(c=>c.due<=Date.now())
   return <section><h1 className="text-3xl font-bold">Mine fremskridt</h1><p className="mt-2 text-slate-600 dark:text-slate-300">Dine resultater gemmes på denne enhed, når du bruger appen uden konto.</p>
     <div className="mt-5 rounded-2xl bg-sky p-5 text-ink dark:bg-slate-800 dark:text-slate-100"><strong>{due.length} kort skal gentages nu</strong>
-      {due.length>0 && <ul className="mt-2 list-disc pl-5">{due.map(c=><li key={c.id}>{c.id}</li>)}</ul>}
+      {due.length>0 && <ul className="mt-2 list-disc pl-5">{due.map(c=>{const card=c.id.startsWith('vocab-')?fvu4Vocabulary.find(v=>`vocab-${v.id}`===c.id):undefined;return <li key={c.id}>{card ? `${card.article ? `${card.article} ${card.word}` : card.word} – ${card.english}` : c.id}</li>})}</ul>}
       <p className="mt-2 text-sm">Forkerte svar gentages efter 1 dag. Rigtige svar gentages efter 1, 3, 7 og 14 dage.</p>
     </div>
     <div className="mt-6 grid gap-4 md:grid-cols-2">{entries.length ? entries.map(([key,value])=>{const v=value as {score:number,total:number};return <article key={key} className="rounded-2xl border border-slate-200 bg-white p-5 dark:bg-slate-900"><strong>{formatProgressKey(key)}</strong><p className="mt-2 text-2xl font-bold">{v.score}/{v.total}</p></article>}):<p>Du har endnu ingen gemte resultater.</p>}</div>
@@ -300,7 +346,7 @@ function Settings({dark,setDark}:{dark:boolean;setDark:(v:boolean)=>void}) {
   useEffect(()=>observeUser(setUser),[])
   const accountAction=async()=>{
     try {
-      if(user) { await signOutUser(); setMessage('Du er nu logget ud.') }
+      if(user) { await signOutUser(); clearAccountData(); setMessage('Du er nu logget ud. Lokale konto-data er slettet.') }
       else { await signIn(); setMessage('Du er nu logget ind.') }
     } catch (error) { setMessage(error instanceof Error ? error.message : 'Kontohandlingen mislykkedes.') }
   }
@@ -343,11 +389,12 @@ function Support() {
   const [email,setEmail]=useState('')
   const [message,setMessage]=useState('')
   const [status,setStatus]=useState('')
+  const [website,setWebsite]=useState('')
   const submit=async(e:FormEvent)=>{
     e.preventDefault()
     setStatus('')
     if(!name.trim()||!email.match(/^[^\s@]+@[^\s@]+\.[^\s@]+$/)||message.trim().length<10){setStatus('Kontroller navn, e-mail og besked.');return}
-    try { const result=await postSupport({name:name.trim(),email:email.trim(),message:message.trim()}); setStatus(result.mode==='development'?'Udviklingsmodus har modtaget beskeden. Konfigurer Worker for leverance.':'Din supporthenvendelse er modtaget.'); setName('');setEmail('');setMessage('') }
+    try { const result=await postSupport({name:name.trim(),email:email.trim(),message:message.trim(),website}); setStatus(result.mode==='development'?'Udviklingsmodus har modtaget beskeden. Konfigurer Worker for leverance.':'Din supporthenvendelse er modtaget.'); setName('');setEmail('');setMessage('');setWebsite('') }
     catch(error){setStatus(error instanceof Error?error.message:'Supporthenvendelsen mislykkedes.')}
   }
   return <section className="space-y-5">
@@ -358,6 +405,7 @@ function Support() {
         <label>Navn<input required value={name} onChange={e=>setName(e.target.value)} className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-3 dark:border-slate-600 dark:bg-slate-950" /></label>
         <label>E-mail<input required type="email" value={email} onChange={e=>setEmail(e.target.value)} className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-3 dark:border-slate-600 dark:bg-slate-950" /></label>
         <label>Besked<textarea required minLength={10} maxLength={3000} rows={6} value={message} onChange={e=>setMessage(e.target.value)} className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-3 dark:border-slate-600 dark:bg-slate-950" /></label>
+        <label className="hidden" aria-hidden="true">Website<input tabIndex={-1} autoComplete="off" value={website} onChange={e=>setWebsite(e.target.value)} /></label>
         <button className="rounded-xl bg-brand px-5 py-3 font-semibold text-white" type="submit">Send supporthenvendelse</button>
         <p aria-live="polite" role="status">{status}</p>
       </form>

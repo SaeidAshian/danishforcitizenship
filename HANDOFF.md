@@ -211,3 +211,47 @@ cache, online/offline status, and connectivity-triggered sync.
   and webhook credentials.
 - Frontend-only support cannot safely hide a private destination.
 - The initial AI correction is prompt-copy only; no paid API is integrated.
+
+## Feedback follow-up: remaining blockers
+
+The 30 December 2026 feedback requested a full replacement with a referenced
+`app` folder and a one-day-first workflow. The `app` folder was not attached
+and is not present in this workspace, so the full replacement cannot be
+performed safely. The current repository remains the implementation target.
+
+The following feedback items cannot be completed in the current repository
+without the referenced replacement folder or a qualified Danish reviewer:
+
+- Replace all seven days with hand-written, non-template exercises.
+- Produce 189 unique questions and 66 word cards from the replacement
+  material.
+- Copy `src/exams/` exactly from the referenced folder.
+- Show one complete replacement day for approval before generating the others.
+- Native Danish review of every passage, question, explanation, model answer,
+  vocabulary card, and interface string.
+- Real-phone Day 1 completion/reload test.
+- Real Android/iOS/browser PWA install and offline test.
+- Browser/mobile WCAG 2.2 AA audit.
+
+The current repository now has:
+
+- Final answer locking and saved quiz answers/submitted state.
+- Saved selected day.
+- Timer continuity across exercises.
+- Phone-width navigation fix.
+- Natural short-answer phrase matching.
+- Vocabulary review buttons using 1/3/7/14-day scheduling.
+- Student-written planning fields with saved notes.
+- Sign-out cleanup of local account progress/reviews/drafts/timers.
+- Support honeypot field.
+- Offline cache matching with `ignoreVary`.
+- Writing completion requires at least 120 words.
+- Firebase account-data sync for reviews, drafts, answers, timers, and selected
+  day.
+
+Before release, still add/verify:
+
+- Full exercise replacement and content-quality tests.
+- Real browser/mobile testing.
+- Firebase real-account sync testing.
+- Cloudflare Worker real delivery testing.

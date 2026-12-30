@@ -1,4 +1,4 @@
-const CACHE = 'dansk-paa-vej-v1'
+const CACHE = 'dansk-paa-vej-v2'
 const APP_SHELL = ['/', '/manifest.webmanifest']
 
 self.addEventListener('install', event => {
@@ -24,5 +24,5 @@ self.addEventListener('fetch', event => {
     const copy = response.clone()
     caches.open(CACHE).then(cache => cache.put(event.request, copy))
     return response
-  }).catch(() => caches.match(event.request).then(response => response || caches.match('/'))))
+  }).catch(() => caches.match(event.request, { ignoreVary: true }).then(response => response || caches.match('/', { ignoreVary: true }))))
 })

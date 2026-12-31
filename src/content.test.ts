@@ -33,13 +33,22 @@ describe('FVU trin 4 Day 1 content', () => {
     expect(validateQuestionBank(broken).some(error => error.includes('Duplicate question id'))).toBe(true)
   })
 
-  it('uses day-specific vocabulary subsets for Days 2-7', () => {
-    expect(getFvu4VocabularyForDay(1)).toHaveLength(60)
-    for (let day = 2; day <= 7; day += 1) {
+  it('uses day-specific vocabulary subsets for Days 1-7', () => {
+    const allIds = new Set<string>()
+    for (let day = 1; day <= 7; day += 1) {
       const cards = getFvu4VocabularyForDay(day)
       expect(cards).toHaveLength(10)
       expect(new Set(cards.map(card => card.id)).size).toBe(10)
+      cards.forEach(card => allIds.add(card.id))
+      expect(practiceDays[day - 1].vocabulary).toHaveLength(10)
     }
+    expect(allIds.size).toBe(70)
+  })
+
+  it('passes exercise quality checks on the real question bank', () => {
+    const questions = practiceDays.flatMap(day => [...day.readingQuestions, ...day.technique, ...day.spelling])
+    const modelAnswers = practiceDays.map(day => day.modelAnswer)
+    expect(validateExerciseQuality(questions, modelAnswers)).toEqual([])
   })
 
   it('rejects the tilde-on-e typo and unexpected combining accents', () => {

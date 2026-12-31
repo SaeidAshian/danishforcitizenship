@@ -57,8 +57,8 @@ When official rules change, update the app, content, explanations, and
 `HANDOFF.md`. Add more exam material only after checking current official
 requirements and reviewing it with a qualified Danish reviewer.
 
-Never reintroduce the `ẽ`/tilde-on-e typo in Danish `et` or common Danish
-words. Run a Unicode scan for `ẽ` and other unexpected accent characters
+Never reintroduce the tilde-on-e character typo in Danish `et` or common Danish
+words. Run a Unicode scan for U+1EBD and other unexpected accent characters
 before release. Do not assume an AI-generated accent is correct.
 
 ## Development rules

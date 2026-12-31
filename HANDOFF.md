@@ -115,7 +115,7 @@ This command passed.
      short-answer variation, and model answer against a qualified Danish
      reviewer.
    - Add a regression test/scan for unexpected Unicode accents. In particular,
-     never reintroduce `ẽ`/tilde-on-e in Danish `et` or common Danish words.
+     never reintroduce the tilde-on-e character in Danish `et` or common Danish words.
      The exact previous typo was `et` with a tilde on the e; do not repeat it.
    - Do not claim native review has happened until a qualified reviewer actually
      reviewed the content.

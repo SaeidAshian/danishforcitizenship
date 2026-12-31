@@ -5,11 +5,13 @@ export default {
   theme: {
     extend: {
       colors: {
-        ink: '#172033',
-        paper: '#F7F8F5',
-        brand: '#1E6657',
-        coral: '#E8A38C',
-        sky: '#DDEAF1',
+        ink: '#171A2E',
+        paper: '#F6F7FC',
+        brand: '#4338CA',
+        violet2: '#7C3AED',
+        blue2: '#2563EB',
+        coral: '#FBBF24',
+        sky: '#E3E7FF',
       },
       boxShadow: {
         soft: '0 12px 34px rgba(23,32,51,.08)',

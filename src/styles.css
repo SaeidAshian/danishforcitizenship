@@ -2,11 +2,11 @@
 @tailwind components;
 @tailwind utilities;
 
-:root { font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #172033; background: #F7F8F5; }
+:root { font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #172033; background: #F6F7FC; }
 * { box-sizing: border-box; }
 body { margin: 0; min-width: 320px; }
 button, input, textarea { font: inherit; }
-button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible { outline: 3px solid #78a9a0; outline-offset: 2px; }
+button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible { outline: 3px solid #818CF8; outline-offset: 2px; }
 .dark :root, .dark body { background: #111827; color: #eef2f7; }
 .dark .bg-paper { background: #111827; }
 
@@ -76,3 +76,21 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   .spring-btn, .tilt, .morph-bar, .morph-option, .logo-mark { transition: none; }
   .spring-btn:hover, .spring-btn:active, .tilt, .morph-option:hover { transform: none; }
 }
+
+/* Identity: blue-purple gradient, display headings, hero pattern. */
+.font-display { font-family: Georgia, "Times New Roman", serif; letter-spacing: -0.01em; }
+.hero-gradient { background: linear-gradient(120deg, #1D4ED8 0%, #4338CA 48%, #7C3AED 100%); position: relative; overflow: hidden; }
+.hero-gradient::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(560px 300px at 88% -10%, rgba(251,191,36,.35), transparent 60%),
+              radial-gradient(480px 320px at -5% 110%, rgba(56,189,248,.35), transparent 60%); }
+.hero-gradient > * { position: relative; z-index: 1; }
+.text-gradient { background: linear-gradient(90deg,#2563EB,#7C3AED); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.chip { display:inline-flex; align-items:center; gap:.4rem; border-radius:999px; padding:.3rem .8rem; font-size:.85rem; font-weight:600; background:rgba(255,255,255,.16); color:#fff; border:1px solid rgba(255,255,255,.35); }
+
+/* Flip flashcards */
+.flip-scene { perspective: 1100px; }
+.flip-inner { position: relative; transform-style: preserve-3d; transition: transform .65s var(--spring-soft); }
+.flip-inner.flipped { transform: rotateY(180deg); }
+.flip-face { backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.flip-back { position: absolute; inset: 0; transform: rotateY(180deg); }
+@media (prefers-reduced-motion: reduce) { .flip-inner { transition: none; } }

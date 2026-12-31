@@ -1,6 +1,8 @@
 {
-  "name": "Dansk på vej",
-  "short_name": "Dansk",
+  "name": "Dansk4Pas – Øv FVU trin 4",
+  "short_name": "Dansk4Pas",
+  "description": "Gratis øvelser til FVU trin 4: læseforståelse, læseteknik, stavning og skriftlig fremstilling.",
+  "lang": "da",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#F7F8F5",

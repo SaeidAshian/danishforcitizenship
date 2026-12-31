@@ -1,5 +1,5 @@
 import type { ChoiceQuestion, PracticeDay, ReadingQuestion } from '../types'
-import { fvu4Vocabulary } from './vocabulary'
+import { getFvu4VocabularyForDay } from './vocabulary'
 
 const moduleId = 'fvu-trin-4'
 
@@ -13,8 +13,8 @@ const readingQuestions: ReadingQuestion[] = [
   reading('fvu4-d1-r01','Hvad er nyt fra den 1. marts?',['Man skal booke tid digitalt.','Vaskeriet flytter til en anden bygning.','Det bliver gratis at vaske.'],0,'“Fremover booker du på beboernes hjemmeside eller på skærmen.” Fremover means from now on.'),
   reading('fvu4-d1-r02','Din tid begynder kl. 10.00, men du er ikke kommet. Hvornår må en anden overtage tiden?',['Efter kl. 10.20.','Med det samme kl. 10.00.','Først kl. 13.00.'],0,'The rule is 20 minutes after your time starts. 13.00 is when the three hours end.'),
   reading('fvu4-d1-r03','Du afbestiller din tid én time før. Hvad sker der?',['Du skal betale 25 kr.','Det er gratis.','Du mister din nøglebrik.'],0,'It is only free “mindst to timer før”. Ellers means otherwise; one hour is too late.'),
-  reading('fvu4-d1-r04','Hvordan betaler man for at vaske?',['','',''],0,'“Pengene bliver trukket sammen med huslejen.” You do not use coins any more.','short',['husleje','sammen med huslejen','betaler sammen med huslejen']),
-  reading('fvu4-d1-r05','Hvem kan hjælpe dig med det nye system?',['','',''],0,'Look under “Brug for hjælp?”. En vicevært is a caretaker. Står klar means is ready to help.','short',['vicevært','viceværten','viceværten kan hjælpe','viceværten i vaskeriet']),
+  reading('fvu4-d1-r04','Hvordan betaler man for at vaske?',['Sammen med huslejen.','Med mønter i maskinen.','Kontant på kontoret.'],0,'“Pengene bliver trukket sammen med huslejen.” You do not use coins any more.','short',['husleje','sammen med huslejen','betaler sammen med huslejen']),
+  reading('fvu4-d1-r05','Hvem kan hjælpe dig med det nye system?',['Viceværten i vaskeriet.','Boligforeningens formand.','En medarbejder på kontoret.'],0,'Look under “Brug for hjælp?”. En vicevært is a caretaker. Står klar means is ready to help.','short',['vicevært','viceværten','viceværten kan hjælpe','viceværten i vaskeriet']),
 ]
 
 const technique: ChoiceQuestion[] = [
@@ -26,7 +26,7 @@ const technique: ChoiceQuestion[] = [
   choice('fvu4-d1-t06','technique','Jeg kan ikke komme i morgen, ___ jeg skal til tandlæge.',['fordi','derfor','selvom'],0,'Fordi gives the reason. Derfor gives the result. Selvom = although.',['læseteknik','linking-words']),
   choice('fvu4-d1-t07','technique','Kommunen har sendt dig et brev. Du skal ___ på det inden fredag.',['svare','spare','sværge'],0,'Svare på et brev = answer a letter. Spare = save money. Sværge = swear.',['læseteknik','similar-words']),
   choice('fvu4-d1-t08','technique','Vi skal ___ flybilletterne i god tid.',['bestille','bestå','beskytte'],0,'Bestille = order or book. Bestå = pass an exam. Beskytte = protect.',['læseteknik','similar-words']),
-  choice('fvu4-d1-t09','technique','Børnene skal have ___ på, når de cykler.',['hjelm','hjem','hjul'],0,'Hjelm = helmet. Hjem = home. Hjul = wheel.',['læseteknik','similar-words']),
+  choice('fvu4-d1-t09','technique','Børnene skal have ___ på, når de cykler.',['hjelm','hjemme','hjul'],0,'Hjelm = helmet. Hjemme = at home. Hjul = wheel.',['læseteknik','similar-words']),
   choice('fvu4-d1-t10','technique','Det er ___ at parkere foran porten.',['forbudt','forbundet','forbedret'],0,'Forbudt = not allowed. Forbundet = connected. Forbedret = improved.',['læseteknik','similar-words']),
 ]
 
@@ -37,7 +37,7 @@ const spelling: ChoiceQuestion[] = [
   choice('fvu4-d1-s04','spelling','Skriv din ___ og dit postnummer.',['adresse','addresse','adrese'],0,'Danish adresse has one d and double s. English has double d.',['stavning','foreign-patterns']),
   choice('fvu4-d1-s05','spelling','Hun ___ i København.',['bor','bo','bår'],0,'At bo, hun bor. In the present tense the verb ends in -r.',['stavning','common-mistakes']),
   choice('fvu4-d1-s06','spelling','Min datter har fået mange nye ___ i klassen.',['venner','vener','vænner'],0,'En ven, flere venner: double n. Vænner comes from vænne sig til = get used to.',['stavning','double-consonants']),
-  choice('fvu4-d1-s07','spelling','Filmen var både sjov og ___.',['spændende','spændene','spænende'],0,'Spændende = exciting. It ends in -ende and keeps the silent d in spænd-ende.',['stavning','ene-ende']),
+  choice('fvu4-d1-s07','spelling','Filmen var både sjov og ___.',['spændende','spændene','spænnende'],0,'Spændende = exciting. It ends in -ende and keeps the silent d in spænd-ende.',['stavning','ene-ende']),
   choice('fvu4-d1-s08','spelling','Læg brevet i ___.',['postkassen','post kassen','postekassen'],0,'Post + kasse = one word, with no extra letter.',['stavning','compound-words']),
   choice('fvu4-d1-s09','spelling','Jeg er begyndt på et ___ i regnskab.',['kursus','cursus','kurssus'],0,'Danish writes k here, and there is only one s in the middle: kursus.',['stavning','foreign-patterns']),
   choice('fvu4-d1-s10','spelling','Jeg ved ikke, ___ han arbejder.',['hvor','vor','hvår'],0,'The h is silent, but you must write it: hvor, hvad, hvem, hvornår.',['stavning','common-mistakes']),
@@ -103,5 +103,5 @@ Tak for jeres tålmodighed.
 Venlig hilsen
 Leila Karimi, 2. tv.`,
   criteria:['Fortæller hvad der sker, hvor og hvornår','Undskylder og fortæller hvad der gøres for at hjælpe','Skriver hvordan naboerne kan kontakte mig','Har klar struktur','Holder 120-150 ord'],
-  vocabulary:fvu4Vocabulary,
+  vocabulary:getFvu4VocabularyForDay(1),
 }

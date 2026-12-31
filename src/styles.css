@@ -9,3 +9,70 @@ button, input, textarea { font: inherit; }
 button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible { outline: 3px solid #78a9a0; outline-offset: 2px; }
 .dark :root, .dark body { background: #111827; color: #eef2f7; }
 .dark .bg-paper { background: #111827; }
+
+/* Motion system: spring, 3D tilt, stagger, morph.
+   All motion is disabled for prefers-reduced-motion. */
+:root {
+  --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --spring-soft: cubic-bezier(0.22, 1.36, 0.36, 1);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes rise-in {
+  from { opacity: 0; transform: translateY(14px) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes pop-in {
+  0% { opacity: 0; transform: scale(0.94) translateY(6px); }
+  60% { opacity: 1; transform: scale(1.015) translateY(0); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+@keyframes morph-in {
+  from { opacity: 0; transform: translateY(10px); filter: blur(3px); }
+  to { opacity: 1; transform: translateY(0); filter: blur(0); }
+}
+
+/* Stagger: set --i (index) inline; delay grows per item, capped by caller. */
+.stagger-item {
+  animation: rise-in 0.55s var(--spring-soft) both;
+  animation-delay: calc(var(--i, 0) * 55ms);
+}
+.page-morph { animation: morph-in 0.45s var(--ease-out) both; }
+.feedback-pop { animation: pop-in 0.45s var(--spring) both; transform-origin: top left; }
+
+/* Spring press/hover for interactive elements. */
+.spring-btn {
+  transition: transform 0.35s var(--spring), background-color 0.25s var(--ease-out),
+    border-color 0.25s var(--ease-out), box-shadow 0.35s var(--ease-out), color 0.2s;
+  will-change: transform;
+}
+.spring-btn:hover { transform: translateY(-2px); }
+.spring-btn:active { transform: translateY(0) scale(0.97); transition-duration: 0.12s; }
+
+/* 3D tilt: JS sets --rx/--ry from pointer position; spring back on leave. */
+.tilt {
+  transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateY(var(--lift, 0px));
+  transition: transform 0.5s var(--spring-soft), box-shadow 0.4s var(--ease-out), border-color 0.25s;
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+.tilt:hover { --lift: -3px; box-shadow: 0 18px 36px -18px rgba(23, 32, 51, 0.35); }
+.tilt:active { --lift: -1px; transition-duration: 0.15s; }
+
+/* Morphing progress bar + option states. */
+.morph-bar { transition: width 0.8s var(--spring-soft), background-color 0.4s; }
+.morph-option {
+  transition: transform 0.4s var(--spring), background-color 0.35s var(--ease-out),
+    border-color 0.35s var(--ease-out), opacity 0.35s;
+}
+.morph-option:not(:disabled):hover { transform: translateX(4px) scale(1.005); }
+.morph-option:not(:disabled):active { transform: scale(0.985); }
+
+.logo-mark { transition: transform 0.6s var(--spring); }
+.logo-mark:hover { transform: rotate(-8deg) scale(1.08); }
+
+@media (prefers-reduced-motion: reduce) {
+  .stagger-item, .page-morph, .feedback-pop { animation: none; }
+  .spring-btn, .tilt, .morph-bar, .morph-option, .logo-mark { transition: none; }
+  .spring-btn:hover, .spring-btn:active, .tilt, .morph-option:hover { transform: none; }
+}

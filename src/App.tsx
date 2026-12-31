@@ -15,6 +15,27 @@ const routeNames: Record<Route,string> = {
   spelling:'Stavning', writing:'Skriftlig fremstilling', vocabulary:'Ordforråd', progress:'Mine fremskridt', settings:'Indstillinger', support:'Kontakt support'
 }
 
+const reducedMotion = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
+
+// 3D tilt: rotate a card toward the pointer; CSS springs it back on leave.
+function tiltHandlers(maxDeg = 6) {
+  return {
+    onMouseMove: (e: React.MouseEvent<HTMLElement>) => {
+      if (reducedMotion()) return
+      const el = e.currentTarget
+      const r = el.getBoundingClientRect()
+      const x = (e.clientX - r.left) / r.width - 0.5
+      const y = (e.clientY - r.top) / r.height - 0.5
+      el.style.setProperty('--ry', `${(x * maxDeg).toFixed(2)}deg`)
+      el.style.setProperty('--rx', `${(-y * maxDeg).toFixed(2)}deg`)
+    },
+    onMouseLeave: (e: React.MouseEvent<HTMLElement>) => {
+      e.currentTarget.style.setProperty('--rx', '0deg')
+      e.currentTarget.style.setProperty('--ry', '0deg')
+    },
+  }
+}
+
 function readProgress() {
   try { return JSON.parse(localStorage.getItem('dansk-progress') || '{}') } catch { return {} }
 }
@@ -96,19 +117,19 @@ function Quiz({ questions, onScore, title, scheduleKey }: { questions: ChoiceQue
     <h2 className="text-2xl font-bold">{title}</h2>
     {questions.map((q,i) => {
       const rq = q as ReadingQuestion
-      return       <article key={i} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-soft dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
+      return       <article key={i} style={{'--i':Math.min(i,8)} as React.CSSProperties} className="stagger-item rounded-2xl border border-slate-200 bg-white p-5 shadow-soft dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
         <p className="mb-4 font-semibold">{i+1}. {q.prompt}</p>
         {rq.kind === 'short' ? <div className="flex gap-3">
           <label className="sr-only" htmlFor={`short-${i}`}>Dit svar</label>
           <input id={`short-${i}`} className="min-w-0 flex-1 rounded-xl border border-slate-300 px-4 py-3 dark:border-slate-600 dark:bg-slate-950 dark:text-slate-100" value={typeof answers[i] === 'string' ? answers[i] as string : ''} onChange={e=>setAnswers(a=>({...a,[i]:e.target.value}))} />
-          <button className="rounded-xl bg-brand px-4 py-3 font-semibold text-white" onClick={()=>submit(i)} disabled={!answers[i]}>Tjek</button>
+          <button className="spring-btn rounded-xl bg-brand px-4 py-3 font-semibold text-white" onClick={()=>submit(i)} disabled={!answers[i]}>Tjek</button>
         </div> : <div className="grid gap-2">
           {shuffled[i]?.options.map((option,j) => {
             const originalIndex = shuffled[i]?.originalIndices[j] ?? j
-            return <button key={`${option}-${j}`} disabled={submitted[i]} onClick={()=>{if(submitted[i])return;setAnswers(a=>({...a,[i]:originalIndex})); setSubmitted(s=>({...s,[i]:true})); scheduleReview(`${scheduleKey}-${i}`,originalIndex===q.answer)}} className={`rounded-xl border px-4 py-3 text-left dark:text-slate-100 disabled:cursor-default ${submitted[i] && originalIndex === q.answer ? 'border-green-600 bg-green-50 dark:bg-green-950' : submitted[i] && answers[i] === originalIndex ? 'border-red-500 bg-red-50 dark:bg-red-950' : 'border-slate-300 hover:border-brand dark:border-slate-600'}`}>{option}</button>
+            return <button key={`${option}-${j}`} disabled={submitted[i]} onClick={()=>{if(submitted[i])return;setAnswers(a=>({...a,[i]:originalIndex})); setSubmitted(s=>({...s,[i]:true})); scheduleReview(`${scheduleKey}-${i}`,originalIndex===q.answer)}} className={`morph-option rounded-xl border px-4 py-3 text-left dark:text-slate-100 disabled:cursor-default ${submitted[i] && originalIndex === q.answer ? 'border-green-600 bg-green-50 dark:bg-green-950' : submitted[i] && answers[i] === originalIndex ? 'border-red-500 bg-red-50 dark:bg-red-950' : 'border-slate-300 hover:border-brand dark:border-slate-600'}`}>{option}</button>
           })}
         </div>}
-        {submitted[i] && <div className={`mt-4 rounded-xl p-4 ${isCorrect(q,i) ? 'bg-green-50 text-green-900 dark:bg-green-950 dark:text-green-100' : 'bg-amber-50 text-amber-950 dark:bg-amber-950 dark:text-amber-100'}`} role="status">
+        {submitted[i] && <div className={`feedback-pop mt-4 rounded-xl p-4 ${isCorrect(q,i) ? 'bg-green-50 text-green-900 dark:bg-green-950 dark:text-green-100' : 'bg-amber-50 text-amber-950 dark:bg-amber-950 dark:text-amber-100'}`} role="status">
           <strong>{isCorrect(q,i) ? 'Rigtigt.' : 'Ikke helt.'}</strong> {q.explanation}
         </div>}
       </article>
@@ -162,7 +183,7 @@ function Writing({ day, moduleId }: {day:PracticeDay; moduleId:string}) {
       <p className={`mt-2 font-semibold ${count >=120 && count<=150 ? 'text-green-700 dark:text-green-300' : 'text-amber-800 dark:text-amber-300'}`}>{count} ord · mål 120-150 ord</p>
     </div>
     <div className="flex flex-wrap gap-3">
-      <button onClick={copyPrompt} className="rounded-xl bg-brand px-5 py-3 font-semibold text-white">Kopiér AI-rettelsesprompt</button>
+      <button onClick={copyPrompt} className="spring-btn rounded-xl bg-brand px-5 py-3 font-semibold text-white">Kopiér AI-rettelsesprompt</button>
       <span aria-live="polite" className="self-center text-sm">{copyStatus}</span>
     </div>
     <details className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
@@ -245,7 +266,7 @@ function App() {
   return <div key={`${route}-${day}`} className="min-h-screen bg-paper dark:bg-slate-950 dark:text-slate-100">
     <header className="sticky top-0 z-20 border-b border-slate-200 bg-paper/95 backdrop-blur dark:border-slate-800 dark:bg-slate-950/95">
       <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3">
-        <button onClick={()=>navigate('home')} className="flex items-center gap-3 text-left"><span className="grid h-10 w-10 place-items-center rounded-xl bg-brand text-lg font-bold text-white">D</span><span><strong className="block">Dansk4Pas</strong><small className="text-slate-500">{currentModule.name} · uafhængig forberedelse</small></span></button>
+        <button onClick={()=>navigate('home')} className="flex items-center gap-3 text-left"><span className="logo-mark grid h-10 w-10 place-items-center rounded-xl bg-brand text-lg font-bold text-white">D</span><span><strong className="block">Dansk4Pas</strong><small className="text-slate-500">{currentModule.name} · uafhængig forberedelse</small></span></button>
         <div className="flex flex-wrap items-center justify-end gap-2">
           <label htmlFor="exam-selector" className="sr-only">Vælg eksamen</label>
           <select id="exam-selector" value={selectedModuleId} onChange={e=>{setSelectedModuleId(e.target.value);setDay(1)}} className="rounded-full border border-slate-300 bg-white px-3 py-1 text-sm font-semibold dark:border-slate-600 dark:bg-slate-900">
@@ -257,9 +278,9 @@ function App() {
     </header>
     <div className="mx-auto grid max-w-7xl md:grid-cols-[220px_1fr]">
       <nav aria-label="Hovedmenu" className="min-w-0 border-b border-slate-200 p-3 md:min-h-[calc(100vh-65px)] md:border-b-0 md:border-r dark:border-slate-800">
-        <div className="flex gap-2 overflow-x-auto md:flex-col">{navRoutes.map(r=><button key={r} onClick={()=>navigate(r)} className={`whitespace-nowrap rounded-xl px-3 py-2 text-left ${route===r?'bg-brand text-white':'hover:bg-slate-200 dark:hover:bg-slate-800'}`}>{routeNames[r]}</button>)}</div>
+        <div className="flex gap-2 overflow-x-auto md:flex-col">{navRoutes.map((r,ri)=><button key={r} style={{'--i':ri} as React.CSSProperties} onClick={()=>navigate(r)} className={`stagger-item spring-btn whitespace-nowrap rounded-xl px-3 py-2 text-left ${route===r?'bg-brand text-white':'hover:bg-slate-200 dark:hover:bg-slate-800'}`}>{routeNames[r]}</button>)}</div>
       </nav>
-      <main className="min-w-0 p-5 md:p-9">{content}</main>
+      <main key={`${route}-${day}`} className="page-morph min-w-0 p-5 md:p-9">{content}</main>
     </div>
   </div>
 }
@@ -277,13 +298,13 @@ function Home({navigate,day,setDay,days,moduleId,moduleName}:{navigate:(r:Route)
     <section className="overflow-hidden rounded-3xl bg-brand text-white shadow-soft">
       <div className="grid gap-6 p-7 md:grid-cols-[1fr_auto] md:p-10">
         <div><p className="mb-2 font-semibold text-emerald-100">Dit daglige studieområde</p><h1 className="text-3xl font-bold md:text-5xl">{moduleName}, ét skridt ad gangen.</h1><p className="mt-4 max-w-xl text-lg text-emerald-50">Øv læsning, teknik, stavning og skriftlig fremstilling. Alle {days.length} dage er klar.</p></div>
-        <button onClick={()=>navigate('practice')} className="self-end rounded-2xl bg-coral px-6 py-4 font-bold text-ink">Start dagens øvelse</button>
+        <button onClick={()=>navigate('practice')} className="spring-btn self-end rounded-2xl bg-coral px-6 py-4 font-bold text-ink">Start dagens øvelse</button>
       </div>
     </section>
     <section>
       <h2 className="mb-4 text-2xl font-bold">Øvedage</h2>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {days.map(d=>{const s=status(d.day);return <button key={d.day} onClick={()=>{setDay(d.day);navigate('practice')}} className={`rounded-2xl border p-4 text-left ${day===d.day?'border-brand bg-emerald-50':'border-slate-200 bg-white dark:bg-slate-900'}`}><span className="text-sm font-semibold text-brand">Dag {d.day}</span><strong className="mt-1 block">{d.title}</strong><small>{d.level} · 45–60 min</small><span className="mt-2 block text-sm">{s.complete===4?'Færdig':`${s.percent}% færdig`}</span></button>})}
+        {days.map((d,di)=>{const s=status(d.day);return <button key={d.day} {...tiltHandlers()} style={{'--i':di} as React.CSSProperties} onClick={()=>{setDay(d.day);navigate('practice')}} className={`stagger-item tilt rounded-2xl border p-4 text-left ${day===d.day?'border-brand bg-emerald-50':'border-slate-200 bg-white dark:bg-slate-900'}`}><span className="text-sm font-semibold text-brand">Dag {d.day}</span><strong className="mt-1 block">{d.title}</strong><small>{d.level} · 45–60 min</small><span className="mt-2 block text-sm">{s.complete===4?'Færdig':`${s.percent}% færdig`}</span><span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700"><span className="morph-bar block h-full rounded-full bg-brand" style={{width:`${s.percent}%`}} /></span></button>})}
       </div>
     </section>
     <section className="rounded-2xl border border-slate-200 bg-white p-5 text-sm text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
@@ -297,7 +318,7 @@ function Practice({day,navigate,seconds,running,setRunning,reset}:{day:PracticeD
   return <section className="space-y-6">
     <div><p className="font-semibold text-brand">Dag {day.day} · {day.level}</p><h1 className="text-3xl font-bold">{day.title}</h1><p className="mt-2 text-slate-600 dark:text-slate-300">Teksttype: {day.textType}</p></div>
     <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-sky p-4 text-ink dark:bg-slate-800 dark:text-slate-100"><strong>Valgfri timer:</strong><span aria-label={`Tid ${Math.floor(seconds/60)} minutter og ${seconds%60} sekunder`}>{Math.floor(seconds/60)}:{String(seconds%60).padStart(2,'0')}</span><span className="text-sm">Mål: 45–60 min</span><button onClick={()=>setRunning(!running)} className="rounded-xl bg-brand px-3 py-2 font-semibold text-white">{running?'Pause':'Start / fortsæt'}</button><button onClick={reset} className="rounded-xl border border-brand px-3 py-2 font-semibold text-brand dark:border-emerald-300 dark:text-emerald-300">Nulstil</button></div>
-    <div className="grid gap-4 md:grid-cols-2">{cards.map(([r,title,desc])=><button key={r} onClick={()=>navigate(r)} className="rounded-2xl border border-slate-200 bg-white p-6 text-left shadow-soft hover:border-brand dark:bg-slate-900"><strong className="text-xl">{title}</strong><p className="mt-2 text-slate-600 dark:text-slate-300">{desc}</p><span className="mt-4 inline-block font-semibold text-brand">Åbn →</span></button>)}</div>
+    <div className="grid gap-4 md:grid-cols-2">{cards.map(([r,title,desc],ci)=><button key={r} {...tiltHandlers(5)} style={{'--i':ci} as React.CSSProperties} onClick={()=>navigate(r)} className="stagger-item tilt rounded-2xl border border-slate-200 bg-white p-6 text-left shadow-soft hover:border-brand dark:bg-slate-900"><strong className="text-xl">{title}</strong><p className="mt-2 text-slate-600 dark:text-slate-300">{desc}</p><span className="mt-4 inline-block font-semibold text-brand">Åbn →</span></button>)}</div>
   </section>
 }
 
@@ -315,7 +336,7 @@ function Vocabulary({day,module}:{day:PracticeDay;module:{name:string}}) {
     const matchesSearch=`${v.word} ${v.english} ${v.example}`.toLowerCase().includes(search.toLowerCase())
     return matchesSearch&&(difficulty==='all'||v.difficulty===difficulty)
   })
-  return <section><h1 className="text-3xl font-bold">Ordforråd – dag {day.day}</h1><p className="mt-2 text-slate-600 dark:text-slate-300">{module.name}-kort. Artiklen, den engelske betydning og et dansk eksempel vises.</p><div className="mt-5 grid gap-3 sm:grid-cols-[1fr_auto]"><label className="font-semibold">Søg efter ord eller betydning<input value={search} onChange={e=>setSearch(e.target.value)} className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-3 dark:border-slate-600 dark:bg-slate-950" /></label><label className="font-semibold">Niveau<select value={difficulty} onChange={e=>setDifficulty(e.target.value as typeof difficulty)} className="mt-1 block w-full rounded-xl border border-slate-300 px-3 py-3 dark:border-slate-600 dark:bg-slate-950"><option value="all">Alle niveauer</option><option value="beginner">Grundlæggende</option><option value="intermediate">Mellemliggende</option><option value="advanced">Avanceret</option></select></label></div><p className="mt-3 text-sm text-slate-600 dark:text-slate-300">{filtered.length} af {day.vocabulary.length} kort vises.</p><div className="mt-5 grid gap-3 sm:grid-cols-2">{filtered.map(v=><article key={v.id} className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-900"><strong>{v.article ? `${v.article} ${v.word}` : v.word}</strong><p className="mt-1 text-slate-700 dark:text-slate-200">{v.english}</p><p className="mt-2 text-sm text-slate-600 dark:text-slate-300">{v.example}</p><small className="mt-2 block text-brand">{v.difficulty}</small><div className="mt-3 flex gap-2"><button onClick={()=>scheduleReview(`vocab-${v.id}`,true)} className="rounded-xl border border-brand px-3 py-2 text-sm font-semibold text-brand">Kendt</button><button onClick={()=>scheduleReview(`vocab-${v.id}`,false)} className="rounded-xl border border-amber-700 px-3 py-2 text-sm font-semibold text-amber-800">Øv igen</button></div></article>)}</div></section>
+  return <section><h1 className="text-3xl font-bold">Ordforråd – dag {day.day}</h1><p className="mt-2 text-slate-600 dark:text-slate-300">{module.name}-kort. Artiklen, den engelske betydning og et dansk eksempel vises.</p><div className="mt-5 grid gap-3 sm:grid-cols-[1fr_auto]"><label className="font-semibold">Søg efter ord eller betydning<input value={search} onChange={e=>setSearch(e.target.value)} className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-3 dark:border-slate-600 dark:bg-slate-950" /></label><label className="font-semibold">Niveau<select value={difficulty} onChange={e=>setDifficulty(e.target.value as typeof difficulty)} className="mt-1 block w-full rounded-xl border border-slate-300 px-3 py-3 dark:border-slate-600 dark:bg-slate-950"><option value="all">Alle niveauer</option><option value="beginner">Grundlæggende</option><option value="intermediate">Mellemliggende</option><option value="advanced">Avanceret</option></select></label></div><p className="mt-3 text-sm text-slate-600 dark:text-slate-300">{filtered.length} af {day.vocabulary.length} kort vises.</p><div className="mt-5 grid gap-3 sm:grid-cols-2">{filtered.map((v,vi)=><article key={v.id} {...tiltHandlers(5)} style={{'--i':Math.min(vi,8)} as React.CSSProperties} className="stagger-item tilt rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-900"><strong>{v.article ? `${v.article} ${v.word}` : v.word}</strong><p className="mt-1 text-slate-700 dark:text-slate-200">{v.english}</p><p className="mt-2 text-sm text-slate-600 dark:text-slate-300">{v.example}</p><small className="mt-2 block text-brand">{v.difficulty}</small><div className="mt-3 flex gap-2"><button onClick={()=>scheduleReview(`vocab-${v.id}`,true)} className="spring-btn rounded-xl border border-brand px-3 py-2 text-sm font-semibold text-brand">Kendt</button><button onClick={()=>scheduleReview(`vocab-${v.id}`,false)} className="spring-btn rounded-xl border border-amber-700 px-3 py-2 text-sm font-semibold text-amber-800">Øv igen</button></div></article>)}</div></section>
 }
 
 function ComingSoon({moduleName}:{moduleName:string}) {
